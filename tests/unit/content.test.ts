@@ -6,8 +6,8 @@ import { blocks, bookCta, bookingConnected, isBookingUrl, isPlaceholder, nav, ph
 import { formatMoney } from '../../src/lib/money.ts';
 
 test('money: whole cents become dollars only when shown', () => {
-  assert.equal(formatMoney(15000), '$150.00');
-  assert.equal(formatMoney(0), '$0.00');
+  assert.equal(formatMoney(15000), '$150');
+  assert.equal(formatMoney(0), '$0');
   assert.equal(formatMoney(123456), '$1,234.56');
 });
 

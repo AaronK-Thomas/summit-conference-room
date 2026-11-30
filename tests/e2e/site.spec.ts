@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { blocks, bookCta, nav, site, sitePages as pages } from '../../src/content/site';
+import { blocks, bookCta, nav, photos, site, sitePages as pages } from '../../src/content/site';
 
 /**
  * How far the furthest element sticks out past the right edge of the viewport, in px. Measures
@@ -159,19 +159,25 @@ test('the booking page states the policy before anyone books, and links the full
   await expect(page.getByRole('heading', { name: 'Cancellations and refunds' })).toBeVisible();
 });
 
-test('the room photos line up, even when one caption runs to two lines', async ({ page, isMobile }) => {
+test('the room photos line up in rows of three under the lead photo', async ({ page, isMobile }) => {
   test.skip(isMobile, 'one column on phones');
   await page.goto('/room/');
-  const tops = await page.locator('.gallery .photo__caption').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBe(1);
+  const tops = await page.locator('.gallery .photo').evaluateAll((els) => els.slice(1).map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(tops.length).toBe(6);
+  expect(new Set(tops).size).toBe(2);
 });
 
-test('photos not yet supplied say so, and say what they will show', async ({ page }) => {
+test('every room photo is a real picture, described for screen readers', async ({ page }) => {
   await page.goto('/room/');
   const gallery = page.getByRole('region', { name: 'Photos of the room' });
-  await expect(gallery.getByRole('figure')).toHaveCount(3);
-  await expect(gallery.getByText('Photo to come').first()).toBeVisible();
-  await expect(gallery.locator('figcaption [data-tbd]')).toHaveCount(3);
+  await expect(gallery.getByRole('figure')).toHaveCount(photos.length);
+  await expect(gallery.getByText('Photo to come')).toHaveCount(0);
+  for (const p of photos) await expect(gallery.getByRole('img', { name: String(p.alt), exact: true })).toBeVisible();
+  // Each one has really loaded (a broken file has no natural width).
+  for (const img of await gallery.locator('img').all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  }
 });
 
 test('placeholder copy carries the launch-gate marker', async ({ page }) => {

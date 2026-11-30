@@ -1,43 +1,70 @@
 ---
 /**
- * One photo of the room. Rise hasn't supplied the photos yet, so for now this is a brand panel
- * (Rise Blue into Navy, a Sage frame set behind it) holding the white mountain and the words
- * "Photo to come", with what the photo will show as a caption. That caption is a placeholder, so
- * the launch gate fails until the real photo is in.
- * When the photos arrive: put them in src/assets/photos/, add `src` to each entry in `photos` in
- * src/content/site.ts, and render them here with <Image> (width, height and alt from the entry),
- * keeping `priority` on the loading and fetchpriority attributes.
+ * One photo of the room. Photos with a `file` (src/assets/photos/) render as the picture itself,
+ * resized and converted by Astro. One without a file is a brand panel (Rise Blue into Navy) holding
+ * the white mountain and the words "Photo to come", captioned with what it will show; that caption is
+ * a placeholder, so the launch gate fails until the real photo is in.
+ * Either way the picture sits in a 4:3 frame with a Sage frame set behind it.
  */
 import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import mountain from '../assets/brand/mountain-white.png';
 import Copy from './Copy.astro';
-import { copy, type Photo } from '../content/site';
+import { copy, plain, type Photo } from '../content/site';
 
 interface Props {
   photo: Photo;
   /** The first photo above the fold (the home page hero) loads first; the rest wait until scrolled to. */
   priority?: boolean;
+  /** How wide the photo shows, for the browser to pick a file size (the `sizes` attribute). */
+  sizes?: string;
 }
 
-const { photo, priority = false } = Astro.props;
+const { photo, priority = false, sizes = '(min-width: 48rem) 33vw, 100vw' } = Astro.props;
+
+const files = import.meta.glob<{ default: ImageMetadata }>('../assets/photos/*.jpg', { eager: true });
+const src = photo.file ? files[`../assets/photos/${photo.file}`]?.default : undefined;
+if (photo.file && !src) throw new Error(`Photo ${photo.id}: src/assets/photos/${photo.file} not found`);
 ---
 
 <figure class="photo">
   <div class="photo__stage">
-    <div class="photo__frame">
-      <Image
-        class="photo__mark"
-        src={mountain}
-        alt=""
-        width={176}
-        densities={[1, 2]}
-        loading={priority ? 'eager' : 'lazy'}
-        fetchpriority={priority ? 'high' : undefined}
-      />
-      <span class="photo__soon">{copy.photoToCome}</span>
-    </div>
+    {
+      src ? (
+        <div class="photo__frame photo__frame--real">
+          <Image
+            class="photo__img"
+            src={src}
+            alt={plain(photo.alt)}
+            widths={[480, 800, 1200, 1600]}
+            sizes={sizes}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchpriority={priority ? 'high' : undefined}
+          />
+        </div>
+      ) : (
+        <div class="photo__frame">
+          <Image
+            class="photo__mark"
+            src={mountain}
+            alt=""
+            width={176}
+            densities={[1, 2]}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchpriority={priority ? 'high' : undefined}
+          />
+          <span class="photo__soon">{copy.photoToCome}</span>
+        </div>
+      )
+    }
   </div>
-  <figcaption class="photo__caption"><Copy value={photo.alt} /></figcaption>
+  {
+    !src && (
+      <figcaption class="photo__caption">
+        <Copy value={photo.alt} />
+      </figcaption>
+    )
+  }
 </figure>
 
 <style>
@@ -75,8 +102,20 @@ const { photo, priority = false } = Astro.props;
     color: var(--white);
   }
 
-  /* A cut of Sky light across the lower corner: one more facet. */
-  .photo__frame::after {
+  .photo__frame--real {
+    overflow: hidden;
+    background: var(--navy);
+  }
+
+  .photo__frame :global(.photo__img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* A cut of Sky light across the lower corner: one more facet (placeholder panels only). */
+  .photo__frame:not(.photo__frame--real)::after {
     content: '';
     position: absolute;
     inset: 0;

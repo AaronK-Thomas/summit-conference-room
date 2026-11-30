@@ -32,7 +32,7 @@ const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp'
         </div>
       </div>
       <div class="hero__photo">
-        <Photo photo={photos[0]} priority />
+        <Photo photo={photos[0]} priority sizes="(min-width: 64rem) 45vw, 100vw" />
       </div>
     </div>
     <Ridge />
@@ -43,7 +43,6 @@ const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp'
       <div class="section__head" data-reveal>
         <Eyebrow n={1} label={eb[0]} />
         <h2 id="room-title">{t.roomTitle}</h2>
-        <p class="lede"><Copy value={room.capacity} /></p>
         <aside class="story" aria-label={copy.story.label}>
           <p class="label story__label">{copy.story.label}</p>
           <p class="story__text">{copy.story.text}</p>
@@ -117,6 +116,8 @@ const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp'
       <div class="section__head" data-reveal>
         <Eyebrow n={4} label={eb[3]} />
         <h2 id="find-title">{t.findTitle}</h2>
+        <p class="find__note">{room.accessNote}</p>
+        <iframe class="find__map" title={t.mapTitle} src={site.mapEmbed} loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
       </div>
       <div class="find-card surface-navy" data-reveal style={`--mark: url(${findMark.src})`}>
         <ContactList withAddress />
@@ -311,6 +312,22 @@ const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp'
       border: 2px solid CanvasText;
       clip-path: none;
     }
+  }
+
+  .find__note {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* The map fills the column under the heading; the brand's Sage frame sits behind it like the photos. */
+  .find__map {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    margin-top: 1.5rem;
+    border: 0;
+    outline: 2px solid var(--sage);
+    outline-offset: 0.5rem;
   }
 
   /* Where to find us: the details on a Navy card, the white mountain rising out of its corner. */

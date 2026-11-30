@@ -48,7 +48,7 @@ export const site = {
   supportingLine: 'Meet together. Work together. Rise together.',
   /** Christi's room details (email "4312 web info requested", 2026-11-25). */
   description:
-    'Rent the conference room at Summit by Rise in Oklahoma City. Seats 10, with casting to a large wall TV, dedicated Wi-Fi and a private refreshment room. $40 an hour, $140 a half day or $275 all day.',
+    'Rent the conference room at Summit by Rise in Oklahoma City. Seats 10, with an audio-visual setup and casting to a large wall TV, dedicated Wi-Fi and a private refreshment room. $40 an hour, $140 a half day or $275 all day.',
   /**
    * Rise's main line, as riseconcepts.com/contact/ lists it (checked 2026-11-12; that page's "Call"
    * button dials a different number, +1 405 833 4214, so this uses the one people read). The email is
@@ -61,6 +61,8 @@ export const site = {
   address: ['4312 N. Classen Blvd.', 'Oklahoma City, OK 73118'] as CopyText[],
   /** A link to the address on a map. */
   mapHref: 'https://www.google.com/maps/search/?api=1&query=4312+N.+Classen%2C+Oklahoma+City%2C+OK+73118',
+  /** The same place as an embedded Google map (home page, Where to find us). No API key needed. */
+  mapEmbed: 'https://www.google.com/maps?q=4312+N.+Classen+Blvd.,+Oklahoma+City,+OK+73118&output=embed',
   /**
    * The Google Calendar booking pages, one per length, on summit@riseconcepts.com (set up 2026-11-30).
    * Each price row links to its own page. Payment is off on all three until Brett settles how the
@@ -124,16 +126,26 @@ export const blocks: Block[] = [
 /** The hourly rate, in whole cents, for bookings shorter than a half day. */
 export const hourlyRateCents = 4000;
 
-/** The room's photos. `src` stays null until Rise supplies the picture; the alt text says what it shows. */
+/**
+ * The room's photos, from Rise ("Rise Office Photos - Edited" 1, 3, 4, 6, 8, 10 and 12, 2026-11-30; the
+ * whiteboard in 4, 6, 8 and 10 was wiped clean in the image, as it held internal notes). `file` is a name in
+ * src/assets/photos/; a photo without one shows a "Photo to come" panel instead. The first is the
+ * home page hero and leads the room page gallery.
+ */
 export interface Photo {
   id: string;
+  file?: string;
   alt: CopyText;
 }
 
 export const photos: Photo[] = [
-  { id: 'table', alt: tbd('The conference room set for a meeting of 10, seen from the door') },
-  { id: 'screen', alt: tbd('The large wall TV at the end of the table') },
-  { id: 'refreshments', alt: tbd('The private refreshment room, with its beverage fridge, buffet and round table for two') },
+  { id: 'table', file: 'room-06.jpg', alt: 'The conference table with seating for 10, the wall TV at the far end and sunlight from the windows' },
+  { id: 'from-screen', file: 'room-03.jpg', alt: 'The length of the conference table, looking toward the glass-paneled door' },
+  { id: 'screen', file: 'room-04.jpg', alt: 'The wall TV at the end of the table, with a whiteboard to one side' },
+  { id: 'sunlight', file: 'room-08.jpg', alt: 'Blue leather chairs around the table, with sunlight across the floor' },
+  { id: 'length', file: 'room-10.jpg', alt: 'The whole room from the doorway, with the table, pendant lights and windows at the far end' },
+  { id: 'window', file: 'room-01.jpg', alt: 'A tall window and an olive tree beside the room’s door' },
+  { id: 'sideboard', file: 'room-12.jpg', alt: 'The sideboard with a lamp and framed art between the windows' },
 ];
 
 export const copy = {
@@ -148,12 +160,11 @@ export const copy = {
     label: 'Executive conference room',
     /** From here to `features`: Christi's room details (email, 2026-11-25). */
     intro:
-      'Our bright, modern conference room seats 10 and has everything your meeting needs. Cast straight to the large wall TV, stay connected on dedicated Wi-Fi, and step through to a private refreshment area that’s yours alone for the whole rental.',
-    capacity: 'Seats 10',
+      'Our bright, modern conference room seats 10 and has everything your meeting needs. Cast straight to the large wall TV with its audio-visual setup, stay connected on dedicated Wi-Fi, and step through to a private refreshment room that’s yours alone for the whole rental.',
     /** What's in the room. Each one must be true on the day a guest arrives. */
     features: [
       { name: 'Seating for 10', detail: 'A bright, modern room with space for your whole group.' },
-      { name: 'A large wall TV', detail: 'Cast straight to it from your laptop or phone.' },
+      { name: 'Audio-visual setup', detail: 'Cast to a large wall TV from your laptop or phone.' },
       { name: 'Dedicated Wi-Fi', detail: 'Stay connected for the whole meeting.' },
       {
         name: 'A private refreshment room',
@@ -163,10 +174,10 @@ export const copy = {
     /** Christi asked for this note (email, 2026-11-25). Say it plainly, before anyone books. */
     accessNote: 'Please note: the building is not ADA compliant.',
   },
-  /** The brand guide's own story (page 4), word for word. Approved brand copy, not a placeholder. */
+  /** The brand guide's own story (page 4). "Downstairs meeting space" replaces "lounge" (Christi, 2026-11-30). */
   story: {
     label: 'The story behind the name',
-    text: 'Summit is the gathering place before the peak. In our downstairs lounge, conversations get started. In the executive conference room, teams turn those conversations into plans for what comes next.',
+    text: 'Summit is the gathering place before the peak. In our downstairs meeting space, conversations get started. In the executive conference room, teams turn those conversations into plans for what comes next.',
   },
   /**
    * The small numbered labels above section headings ("01 / The space"), after the brand guide's own
@@ -193,6 +204,7 @@ export const copy = {
       { title: 'Walk in', body: tbd('Arrive a few minutes early. We’ll have the room ready.') },
     ] as { title: string; body: CopyText }[],
     findTitle: 'Where to find us',
+    mapTitle: 'Map: Summit by Rise, 4312 N. Classen Blvd., Oklahoma City',
     closingTitle: 'Make room for your next meeting',
   },
   roomPage: {
@@ -201,7 +213,7 @@ export const copy = {
     photosLabel: 'Photos of the room',
     featuresTitle: 'What’s in the room',
     dayTitle: 'How the day is split',
-    dayLede: 'Book one half of the day, both together, or by the hour.',
+    dayLede: 'Book a morning, an afternoon, the full day, or by the hour.',
     /** Under the day plan, wherever it shows prices. */
     hourlyLabel: 'Or by the hour',
     noCleaningFee: 'No cleaning fee.',
@@ -209,7 +221,7 @@ export const copy = {
     includedTitle: 'Every booking includes',
     included: [
       'The conference room and the refreshment room to yourselves for your whole booking',
-      'The wall TV with casting, and dedicated Wi-Fi',
+      'The audio-visual setup with casting to a large wall TV, and dedicated Wi-Fi',
       'No cleaning fee',
     ] as CopyText[],
     accessTitle: 'Getting here',
@@ -255,7 +267,7 @@ export const copy = {
     emailLabel: 'Email',
     addressLabel: 'Address',
     mapLink: 'Open in maps',
-    hoursLabel: 'When you can book',
+    hoursLabel: 'Room available',
     /** The Google booking pages' availability (set up 2026-11-30). */
     hours: 'Monday to Friday, 8:00 a.m. to 5:00 p.m.',
   },
@@ -279,6 +291,7 @@ export const copy = {
         },
         { title: 'Rescheduling', body: tbd('You may reschedule once at no charge with at least 7 days’ notice, subject to availability.') },
         { title: 'If we cancel', body: tbd('If Summit by Rise needs to cancel your booking for any reason, you’ll receive a full refund of all payments.') },
+        { title: 'Accessibility', body: 'Please note: the building is not ADA compliant.' },
         { title: 'Using the room', body: tbd('House rules: arrival and leaving times, food and drink, guests and noise.') },
         { title: 'Damage and liability', body: tbd('Who is responsible for damage, loss and injury.') },
         { title: 'Changes to these terms', body: tbd('How and when these terms can change.') },

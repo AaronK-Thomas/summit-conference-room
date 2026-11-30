@@ -24,7 +24,7 @@ const eb = copy.eyebrows.room;
 
   <section class="section" aria-label={t.photosLabel}>
     <div class="wrap gallery" data-reveal="stagger">
-      {photos.map((photo) => <Photo photo={photo} />)}
+      {photos.map((photo, i) => <Photo photo={photo} sizes={i === 0 ? '(min-width: 75rem) 72rem, 100vw' : undefined} />)}
     </div>
   </section>
 
@@ -33,7 +33,6 @@ const eb = copy.eyebrows.room;
       <div class="section__head" data-reveal>
         <Eyebrow n={1} label={eb[0]} />
         <h2 id="features-title">{t.featuresTitle}</h2>
-        <p class="lede"><Copy value={room.capacity} /></p>
       </div>
       <dl class="features" data-reveal="stagger">
         {
@@ -106,6 +105,15 @@ const eb = copy.eyebrows.room;
   @media (width >= 48rem) {
     .gallery {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* The lead photo runs the full width, the other six follow in rows of three. */
+    .gallery > :global(.photo:first-child) {
+      grid-column: 1 / -1;
+    }
+
+    .gallery > :global(.photo:first-child .photo__frame) {
+      aspect-ratio: 16 / 9;
     }
   }
 
