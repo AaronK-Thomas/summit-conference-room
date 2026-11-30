@@ -1,0 +1,14 @@
+---
+/**
+ * A section marker, "01 / The space", after the brand guide's own ("01 / LOGOS"). Decoration only:
+ * hidden from screen readers, which announce the heading that follows instead.
+ */
+interface Props {
+  n: number;
+  label: string;
+}
+
+const { n, label } = Astro.props;
+---
+
+<p class="eyebrow" aria-hidden="true">{String(n).padStart(2, '0')} / {label}</p>

@@ -1,6 +1,6 @@
-# Publishes the Summit conference room site to GitHub Pages.
-# The built site lives in Summit_Booking_Site.zip; to update the site,
-# upload a new zip with the same name and this runs again.
+# Publishes the Summit conference room site to GitHub Pages (summit4312.com).
+# Every push to main runs the checks, builds the site from the code and publishes it.
+# If any check fails, nothing is published and the live site stays as it was.
 name: Deploy site to Pages
 
 on:
@@ -18,23 +18,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run check
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Build
+        run: npm run build
+      - name: Link check
+        run: npm run check:links
+      - name: Custom domain
+        run: |
+          echo "summit4312.com" > dist/CNAME
+          touch dist/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Unpack the site
-        run: |
-          mkdir _site
-          unzip -q Summit_Booking_Site.zip -d _site
-          rm -f _site/.htaccess
-          echo "summit4312.com" > _site/CNAME
-          touch _site/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

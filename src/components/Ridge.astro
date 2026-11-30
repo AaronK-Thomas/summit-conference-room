@@ -1,0 +1,47 @@
+---
+/**
+ * The faceted ridgeline under the home page hero: the white page rises into the Navy band as a
+ * range of cut peaks, with a few facets in the logo's own colours. The site's one bold shape;
+ * decoration only, hidden from screen readers.
+ */
+---
+
+<svg class="ridge" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <polygon class="ridge__land" points="0,120 0,86 170,44 300,74 470,10 620,62 760,32 905,78 1085,18 1245,66 1440,38 1440,120"></polygon>
+  <polygon class="ridge__sky" points="470,10 498,120 548,120"></polygon>
+  <polygon class="ridge__sage" points="170,44 150,120 222,120"></polygon>
+  <polygon class="ridge__rise" points="1085,18 1112,120 1165,120"></polygon>
+  <polygon class="ridge__sky" points="760,32 742,120 790,120"></polygon>
+</svg>
+
+<style>
+  .ridge {
+    display: block;
+    width: 100%;
+    height: clamp(2.5rem, 1.5rem + 4vw, 6rem);
+    margin-top: -1px; /* no hairline of Navy showing under the land */
+  }
+
+  .ridge__land {
+    fill: var(--white);
+  }
+
+  .ridge__sky {
+    fill: var(--sky);
+  }
+
+  .ridge__sage {
+    fill: var(--sage);
+  }
+
+  .ridge__rise {
+    fill: var(--rise);
+    opacity: 0.35;
+  }
+
+  @media (forced-colors: active) {
+    .ridge {
+      display: none;
+    }
+  }
+</style>

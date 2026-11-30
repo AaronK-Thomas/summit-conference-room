@@ -1,0 +1,97 @@
+---
+import Base from '../layouts/Base.astro';
+import ContactList from '../components/ContactList.astro';
+import Copy from '../components/Copy.astro';
+import DayPlan from '../components/DayPlan.astro';
+import PageHead from '../components/PageHead.astro';
+import { bookingConnected, copy } from '../content/site';
+
+const t = copy.book;
+// Only secure addresses count; a missing one brings back the "opens soon" panel and its launch-gate marker.
+const connected = bookingConnected();
+---
+
+<Base
+  title={t.title}
+  description={t.lede}
+  breadcrumb={[
+    { name: 'Home', href: '/' },
+    { name: t.title, href: '/book/' },
+  ]}
+>
+  <PageHead title={t.title} lede={t.lede} />
+
+  <section class="section" aria-labelledby="blocks-title">
+    <div class="wrap">
+      <h2 id="blocks-title" class="visually-hidden">{copy.roomPage.dayTitle}</h2>
+      <DayPlan label={copy.roomPage.dayLabel} showPrices bookable={connected} />
+
+      {
+        connected ? (
+          <div class="soon surface-sky" data-reveal>
+            <h2>{t.howTitle}</h2>
+            <p>{t.howBody}</p>
+            <p>{t.questions}</p>
+            <ContactList />
+          </div>
+        ) : (
+          // Until online booking is built (plan Phases 2 and 3). The launch gate fails while this
+          // marker is on any page.
+          <div class="soon surface-sky" data-booking-pending data-reveal>
+            <h2>{t.soonTitle}</h2>
+            <p>{t.soonBody}</p>
+            <ContactList />
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="policy-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <h2 id="policy-title">{t.policyTitle}</h2>
+      </div>
+      <div class="policy">
+        <ul class="facets" data-reveal="stagger">
+          {
+            t.policy.map((line) => (
+              <li>
+                <Copy value={line} />
+              </li>
+            ))
+          }
+        </ul>
+        <p class="policy__terms"><a href="/terms/">{t.termsLink}</a></p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .start {
+    margin-top: 2rem;
+  }
+
+  .soon {
+    display: grid;
+    gap: 1rem;
+    margin-top: 2.5rem;
+    padding: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    border-left: 0.375rem solid var(--sage);
+  }
+
+  .soon h2 {
+    font-size: var(--step-2);
+  }
+
+  .policy__terms {
+    margin-top: 1.5rem;
+    font-weight: 600;
+  }
+
+  .policy__terms a {
+    display: inline-block;
+    padding-block: 0.5rem;
+  }
+</style>

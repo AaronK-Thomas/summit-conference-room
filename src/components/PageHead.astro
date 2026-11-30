@@ -1,0 +1,66 @@
+---
+/**
+ * The top of every inner page: a Sky band with the Sage rule, the page's name and a short lede, and
+ * the mountain mark rising large and faint out of the right-hand side (a background: decoration only).
+ */
+import { getImage } from 'astro:assets';
+import mountain from '../assets/brand/mountain.png';
+import Copy from './Copy.astro';
+import type { CopyText } from '../content/site';
+
+interface Props {
+  title: CopyText;
+  lede?: CopyText;
+}
+
+const { title, lede } = Astro.props;
+// A background, not an <img>: it is cropped by the band, so nothing reaches past the screen's edge.
+const mark = await getImage({ src: mountain, width: 720, format: 'webp' });
+---
+
+<header class="page-head surface-sky" style={`--mark: url(${mark.src})`}>
+  <div class="wrap page-head__inner">
+    <span class="peak-rule"></span>
+    <h1><Copy value={title} /></h1>
+    {
+      lede && (
+        <p class="lede">
+          <Copy value={lede} />
+        </p>
+      )
+    }
+  </div>
+</header>
+
+<style>
+  .page-head {
+    position: relative;
+    overflow: hidden;
+    padding-block: clamp(2.5rem, 1.5rem + 4vw, 4.5rem);
+  }
+
+  .page-head::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--mark) no-repeat right max(-6rem, -8vw) bottom -2.5rem / clamp(16rem, 10rem + 25vw, 34rem) auto;
+    opacity: 0.14;
+    pointer-events: none;
+  }
+
+  .page-head__inner {
+    position: relative;
+  }
+
+  @media (forced-colors: active) {
+    .page-head::before {
+      display: none;
+    }
+  }
+
+  .page-head__inner {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+  }
+</style>

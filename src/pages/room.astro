@@ -1,0 +1,150 @@
+---
+import Base from '../layouts/Base.astro';
+import Copy from '../components/Copy.astro';
+import DayPlan from '../components/DayPlan.astro';
+import Eyebrow from '../components/Eyebrow.astro';
+import PageHead from '../components/PageHead.astro';
+import Photo from '../components/Photo.astro';
+import { bookCta, copy, photos, plain } from '../content/site';
+
+const t = copy.roomPage;
+const room = copy.room;
+const eb = copy.eyebrows.room;
+---
+
+<Base
+  title={t.title}
+  description={plain(t.lede)}
+  breadcrumb={[
+    { name: 'Home', href: '/' },
+    { name: t.title, href: '/room/' },
+  ]}
+>
+  <PageHead title={room.name} lede={t.lede} />
+
+  <section class="section" aria-label={t.photosLabel}>
+    <div class="wrap gallery" data-reveal="stagger">
+      {photos.map((photo) => <Photo photo={photo} />)}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="features-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={1} label={eb[0]} />
+        <h2 id="features-title">{t.featuresTitle}</h2>
+        <p class="lede"><Copy value={room.capacity} /></p>
+      </div>
+      <dl class="features" data-reveal="stagger">
+        {
+          room.features.map((f) => (
+            <div>
+              <dt>
+                <Copy value={f.name} />
+              </dt>
+              <dd>
+                <Copy value={f.detail} />
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+
+  <section class="section surface-sky" aria-labelledby="day-title">
+    <div class="wrap">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={2} label={eb[1]} />
+        <h2 id="day-title">{t.dayTitle}</h2>
+        <p class="lede">{t.dayLede}</p>
+      </div>
+      <DayPlan label={t.dayLabel} showPrices />
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="included-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={3} label={eb[2]} />
+        <h2 id="included-title">{t.includedTitle}</h2>
+      </div>
+      <ul class="facets" data-reveal="stagger">
+        {
+          t.included.map((item) => (
+            <li>
+              <Copy value={item} />
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="access-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={4} label={eb[3]} />
+        <h2 id="access-title">{t.accessTitle}</h2>
+      </div>
+      <div class="access" data-reveal="stagger">
+        <p><Copy value={t.parking} /></p>
+        <p><Copy value={t.arrival} /></p>
+        <p class="access__note">{room.accessNote}</p>
+        <p><a class="button button--primary" href={bookCta.href}>{bookCta.label}</a></p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .gallery {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  @media (width >= 48rem) {
+    .gallery {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .features {
+    display: grid;
+    margin: 0;
+    border-top: 2px solid var(--ink);
+  }
+
+  @media (width >= 40rem) {
+    .features {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 2rem;
+    }
+  }
+
+  .features > div {
+    padding-block: 1.125rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .features dt {
+    font-weight: 600;
+    font-size: var(--step-1);
+  }
+
+  .features dd {
+    margin: 0.25rem 0 0;
+    color: var(--ink-soft);
+  }
+
+  .access {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+  }
+
+  .access__note {
+    font-weight: 600;
+    color: var(--ink);
+  }
+</style>

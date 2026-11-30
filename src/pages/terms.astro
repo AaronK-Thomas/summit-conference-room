@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import Copy from '../components/Copy.astro';
+import PageHead from '../components/PageHead.astro';
+import { copy } from '../content/site';
+
+const t = copy.legal.terms;
+---
+
+<Base title={t.title} description={t.lede}>
+  <PageHead title={t.title} lede={t.lede} />
+  <section class="section">
+    <div class="wrap legal" data-reveal="stagger">
+      {
+        t.sections.map((s) => (
+          <section class="legal__part">
+            <h2>{s.title}</h2>
+            <p>
+              <Copy value={s.body} />
+            </p>
+          </section>
+        ))
+      }
+    </div>
+  </section>
+</Base>
+
+<style>
+  .legal {
+    display: grid;
+    gap: 2.5rem;
+  }
+
+  .legal__part {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .legal h2 {
+    font-size: var(--step-2);
+  }
+</style>

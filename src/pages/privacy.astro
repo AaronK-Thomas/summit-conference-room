@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import Copy from '../components/Copy.astro';
+import PageHead from '../components/PageHead.astro';
+import { copy } from '../content/site';
+
+const t = copy.legal.privacy;
+---
+
+<Base title={t.title} description={t.lede}>
+  <PageHead title={t.title} lede={t.lede} />
+  <section class="section">
+    <div class="wrap">
+      <p><Copy value={t.body} /></p>
+    </div>
+  </section>
+</Base>

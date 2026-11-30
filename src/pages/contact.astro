@@ -1,0 +1,52 @@
+---
+import Base from '../layouts/Base.astro';
+import ContactList from '../components/ContactList.astro';
+import Copy from '../components/Copy.astro';
+import PageHead from '../components/PageHead.astro';
+import { copy } from '../content/site';
+
+const t = copy.contact;
+---
+
+<Base
+  title={t.title}
+  description={t.lede}
+  breadcrumb={[
+    { name: 'Home', href: '/' },
+    { name: t.title, href: '/contact/' },
+  ]}
+>
+  <PageHead title={t.title} lede={t.lede} />
+  <section class="section">
+    <div class="wrap contact" data-reveal="stagger">
+      <ContactList withAddress />
+      <div class="hours">
+        <h2>{t.hoursLabel}</h2>
+        <p class="lede"><Copy value={t.hours} /></p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .contact {
+    display: grid;
+    gap: 3rem;
+  }
+
+  @media (width >= 56rem) {
+    .contact {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+      align-items: start;
+    }
+  }
+
+  .hours {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .hours h2 {
+    font-size: var(--step-2);
+  }
+</style>

@@ -1,0 +1,119 @@
+---
+/**
+ * One photo of the room. Rise hasn't supplied the photos yet, so for now this is a brand panel
+ * (Rise Blue into Navy, a Sage frame set behind it) holding the white mountain and the words
+ * "Photo to come", with what the photo will show as a caption. That caption is a placeholder, so
+ * the launch gate fails until the real photo is in.
+ * When the photos arrive: put them in src/assets/photos/, add `src` to each entry in `photos` in
+ * src/content/site.ts, and render them here with <Image> (width, height and alt from the entry),
+ * keeping `priority` on the loading and fetchpriority attributes.
+ */
+import { Image } from 'astro:assets';
+import mountain from '../assets/brand/mountain-white.png';
+import Copy from './Copy.astro';
+import { copy, type Photo } from '../content/site';
+
+interface Props {
+  photo: Photo;
+  /** The first photo above the fold (the home page hero) loads first; the rest wait until scrolled to. */
+  priority?: boolean;
+}
+
+const { photo, priority = false } = Astro.props;
+---
+
+<figure class="photo">
+  <div class="photo__stage">
+    <div class="photo__frame">
+      <Image
+        class="photo__mark"
+        src={mountain}
+        alt=""
+        width={176}
+        densities={[1, 2]}
+        loading={priority ? 'eager' : 'lazy'}
+        fetchpriority={priority ? 'high' : undefined}
+      />
+      <span class="photo__soon">{copy.photoToCome}</span>
+    </div>
+  </div>
+  <figcaption class="photo__caption"><Copy value={photo.alt} /></figcaption>
+</figure>
+
+<style>
+  /* Packed to the top: in a row of photos the figures stretch to the tallest caption, and that
+     spare height must not go to the panel's row (it pushed the frames out of line). */
+  .photo {
+    margin: 0;
+    display: grid;
+    align-content: start;
+    gap: 0.75rem;
+  }
+
+  /* The Sage frame sits behind the panel, offset down and right, like a facet catching the light.
+     Both are positioned, so the panel (later in the page) paints over the frame. */
+  .photo__stage {
+    position: relative;
+    margin: 0 0.75rem 0.75rem 0;
+  }
+
+  .photo__stage::before {
+    content: '';
+    position: absolute;
+    inset: 0.75rem -0.75rem -0.75rem 0.75rem;
+    border: 2px solid var(--sage);
+  }
+
+  .photo__frame {
+    position: relative;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1rem;
+    aspect-ratio: 4 / 3;
+    background: linear-gradient(155deg, var(--rise) 0%, var(--navy) 70%);
+    color: var(--white);
+  }
+
+  /* A cut of Sky light across the lower corner: one more facet. */
+  .photo__frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--sky);
+    opacity: 0.08;
+    clip-path: polygon(0 100%, 0 62%, 38% 100%);
+    pointer-events: none;
+  }
+
+  .photo__frame :global(.photo__mark) {
+    width: 42%;
+    max-width: 11rem;
+    height: auto;
+    opacity: 0.9;
+  }
+
+  /* On a Navy chip, so the small capitals keep their contrast wherever the gradient sits. */
+  .photo__soon {
+    padding: 0.3rem 0.7rem;
+    background: var(--navy);
+    border: 1px solid rgb(255 255 255 / 0.25);
+    font-family: var(--label);
+    font-weight: 600;
+    font-size: var(--step--1);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--sky);
+  }
+
+  .photo__caption {
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+  }
+
+  @media (forced-colors: active) {
+    .photo__frame {
+      border: 1px solid CanvasText;
+    }
+  }
+</style>

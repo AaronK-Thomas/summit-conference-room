@@ -1,0 +1,28 @@
+---
+/**
+ * Renders a piece of site copy, the single place placeholder markup is produced. Placeholder copy
+ * (`tbd(...)`) gets a `data-tbd` marker. It looks like normal text on the page, but the launch gate counts it.
+ * With `href`, the copy becomes a link; an empty `href` renders plain text (e.g. a contact detail
+ * whose real address isn't known yet).
+ */
+import { isPlaceholder, type CopyText } from '../content/site';
+
+interface Props {
+  value: CopyText;
+  href?: string;
+}
+
+const { value, href } = Astro.props;
+---
+
+{
+  href ? (
+    <a href={href}>{isPlaceholder(value) ? <span data-tbd>{value.text}</span> : value}</a>
+  ) : isPlaceholder(value) ? (
+    <span data-tbd>
+      {value.text}
+    </span>
+  ) : (
+    value
+  )
+}

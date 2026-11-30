@@ -1,0 +1,182 @@
+---
+/**
+ * The bookable day, drawn: one row per block, each with a bar showing which part of the day it
+ * covers, so "Full day" visibly spans both halves. The bars are drawing only (aria-hidden); the list
+ * itself carries the words a screen reader needs: name, hours and, on request, the price.
+ */
+import Copy from './Copy.astro';
+import Price from './Price.astro';
+import { formatMoney } from '../lib/money';
+import { blocks, copy, hourlyRateCents, isBookingUrl, site } from '../content/site';
+
+interface Props {
+  /** The list's accessible name. */
+  label: string;
+  showPrices?: boolean;
+  /** Add a Book button to each row, linking to that length's booking page (booking page only). */
+  bookable?: boolean;
+}
+
+const { label, showPrices = false, bookable = false } = Astro.props;
+const t = copy.book;
+---
+
+<ul class="day bare-list" aria-label={label} data-reveal="stagger">
+  {
+    blocks.map((block) => (
+      <li class="day__block" data-block={block.id}>
+        <div class="day__text">
+          <span class="day__name label">{block.name}</span>
+          <span class="day__hours">
+            <Copy value={block.hours} />
+          </span>
+        </div>
+        <div class="day__track" aria-hidden="true">
+          <span class="day__bar" style={`--from:${block.from};--to:${block.to}`} />
+        </div>
+        {showPrices && (
+          <span class="day__price">
+            <Price cents={block.priceCents} />
+          </span>
+        )}
+        {bookable && isBookingUrl(block.bookingUrl) && (
+          <a class="button button--primary day__book" href={block.bookingUrl} aria-label={t.rowName(`the ${block.name.toLowerCase()}`)}>
+            {t.rowLabel}
+          </a>
+        )}
+      </li>
+    ))
+  }
+</ul>
+{
+  showPrices && (
+    <p class="day__hourly" data-reveal>
+      <span class="label">{copy.roomPage.hourlyLabel}</span> <span class="day__hourly-price">{formatMoney(hourlyRateCents)}</span> an hour.{' '}
+      {copy.roomPage.noCleaningFee}
+      {bookable && isBookingUrl(site.booking.hour) && (
+        <>
+          {' '}
+          <a class="day__hourly-book" href={site.booking.hour} aria-label={t.rowName(t.hourlyName)}>
+            {t.rowLabel} {t.hourlyName}
+          </a>
+        </>
+      )}
+    </p>
+  )
+}
+
+<style>
+  .day {
+    display: grid;
+    border-top: 2px solid var(--ink);
+  }
+
+  .day__block {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem 1.5rem;
+    align-items: center;
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .day__hourly {
+    margin-top: 1rem;
+    color: var(--ink-soft);
+  }
+
+  .day__hourly .label {
+    color: var(--ink);
+  }
+
+  .day__hourly-price {
+    font-family: var(--label);
+    font-weight: 600;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .day__text {
+    display: grid;
+  }
+
+  .day__name {
+    color: var(--ink);
+  }
+
+  .day__hours {
+    color: var(--ink-soft);
+  }
+
+  .day__price {
+    grid-column: 2;
+    grid-row: 1;
+    font-family: var(--label);
+    font-weight: 600;
+    font-size: var(--step-2);
+  }
+
+  /* The day as a track split at midday; the block's bar fills its part. A thin Sage tick marks midday. */
+  .day__track {
+    grid-column: 1 / -1;
+    position: relative;
+    height: 0.75rem;
+    background: linear-gradient(var(--sage), var(--sage)) 50% 0 / 2px 100% no-repeat, var(--mist);
+  }
+
+  .day__bar {
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--from) * 100%);
+    width: calc((var(--to) - var(--from)) * 100%);
+    background: var(--ink);
+    /* Faceted ends, after the logo's cut shapes. */
+    clip-path: polygon(0.5rem 0, 100% 0, calc(100% - 0.5rem) 100%, 0 100%);
+  }
+
+  @media (forced-colors: active) {
+    .day__track {
+      border: 1px solid CanvasText;
+      background: Canvas;
+    }
+
+    .day__bar {
+      background: CanvasText;
+    }
+  }
+
+  .day__book {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .day__hourly-book {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  @media (width >= 48rem) {
+    .day__block {
+      grid-template-columns: 14rem 1fr auto;
+    }
+
+    .day__block:has(.day__book) {
+      grid-template-columns: 14rem 1fr auto auto;
+    }
+
+    .day__book {
+      grid-column: 4;
+      grid-row: 1;
+    }
+
+    .day__track {
+      grid-column: 2;
+    }
+
+    .day__price {
+      grid-column: 3;
+      min-width: 8rem;
+      text-align: right;
+    }
+  }
+</style>

@@ -1,0 +1,20 @@
+---
+/** A block's price, from whole cents. Until Rise sets it, a placeholder the launch gate counts. */
+import Copy from './Copy.astro';
+import { formatMoney } from '../lib/money';
+import { copy, tbd } from '../content/site';
+
+interface Props {
+  cents: number | null;
+}
+
+const { cents } = Astro.props;
+---
+
+<span class="price">{cents === null ? <Copy value={tbd(copy.book.priceToCome)} /> : formatMoney(cents)}</span>
+
+<style>
+  .price {
+    font-variant-numeric: tabular-nums;
+  }
+</style>

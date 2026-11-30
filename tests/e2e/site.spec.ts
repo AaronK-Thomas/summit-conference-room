@@ -1,0 +1,430 @@
+import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { blocks, bookCta, nav, site, sitePages as pages } from '../../src/content/site';
+
+/**
+ * How far the furthest element sticks out past the right edge of the viewport, in px. Measures
+ * every element rather than the document's scroll width, because body has overflow-x: clip, which
+ * would hide (and so silently pass) content that is too wide.
+ */
+const overflowPx = (page: Page) =>
+  page.evaluate(() => {
+    let right = 0;
+    for (const el of document.body.querySelectorAll('*')) {
+      const box = el.getBoundingClientRect();
+      if (box.width > 1) right = Math.max(right, box.right); // skip 1px visually-hidden text
+    }
+    return Math.round(right - document.documentElement.clientWidth);
+  });
+
+for (const path of [...pages, '/no-such-page/']) {
+  test.describe(path, () => {
+    test('has no axe violations (WCAG 2.2 AA and best practice)', async ({ page }) => {
+      await page.goto(path);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+        .analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    });
+
+    test('fits the screen with nothing cut off at the side', async ({ page }) => {
+      await page.goto(path);
+      await expect.poll(() => overflowPx(page)).toBeLessThanOrEqual(0);
+    });
+  });
+}
+
+for (const path of pages) {
+  test(`${path} has one h1 and a title naming the site`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page).toHaveTitle(new RegExp(site.name));
+  });
+}
+
+test('the overflow check catches content wider than the screen', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const wide = document.createElement('div');
+    wide.style.width = '3000px';
+    wide.style.height = '10px';
+    document.querySelector('main')!.append(wide);
+  });
+  expect(await overflowPx(page)).toBeGreaterThan(0);
+});
+
+test('unknown paths get the 404 page, which offers a way on', async ({ request, page }) => {
+  // `astro preview` serves 404.html for unknown routes, as CloudFront will be configured to.
+  const response = await request.get('/no-such-page/');
+  expect(response.status()).toBe(404);
+  await page.goto('/no-such-page/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('That page doesn’t exist');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/');
+});
+
+test('the skip link moves focus to the main content', async ({ page }) => {
+  await page.goto('/');
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+});
+
+test('the home page leads with the brand headline and the place', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Make room for what’s next.');
+  await expect(page.getByText('Meet together. Work together. Rise together.').first()).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: bookCta.label }).first()).toHaveAttribute('href', bookCta.href);
+});
+
+test('headlines use the brand’s display face, and body text uses Barlow', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('font-family', /^"Julius Sans One"/);
+  await expect(page.locator('body')).toHaveCSS('font-family', /^Barlow/);
+  // The fonts really load (a missing file would fall back silently).
+  expect(await page.evaluate(async () => (await document.fonts.ready, document.fonts.check('16px "Julius Sans One"')))).toBe(true);
+});
+
+test.describe('the day plan', () => {
+  test('lists every block with its hours, and a price or "Price to come"', async ({ page }) => {
+    await page.goto('/book/');
+    const day = page.getByRole('list', { name: 'The bookable day' });
+    await expect(day.getByRole('listitem')).toHaveCount(blocks.length);
+    for (const block of blocks) {
+      const row = day.locator(`[data-block="${block.id}"]`);
+      await expect(row).toContainText(block.name);
+      await expect(row).toContainText(block.priceCents === null ? 'Price to come' : /\$\d/);
+    }
+  });
+
+  test('draws the full day across both halves, and each half across its own', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'measured once, on the wide layout');
+    await page.goto('/room/');
+    const bar = async (id: string) => (await page.locator(`[data-block="${id}"] .day__bar`).boundingBox())!;
+    const track = (await page.locator('[data-block="full-day"] .day__track').boundingBox())!;
+    const [morning, afternoon, full] = [await bar('morning'), await bar('afternoon'), await bar('full-day')];
+    expect(Math.round(full.width)).toBe(Math.round(track.width));
+    expect(Math.round(morning.width)).toBe(Math.round(track.width / 2));
+    expect(Math.round(afternoon.x)).toBe(Math.round(track.x + track.width / 2));
+  });
+
+  test('keeps the drawing away from screen readers', async ({ page }) => {
+    await page.goto('/');
+    for (const track of await page.locator('.day__track').all()) await expect(track).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
+test('in high-contrast mode the day plan’s bars stay visible and the decorative ridge steps aside', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  await expect(page.locator('.ridge')).toBeHidden();
+  const bar = page.locator('[data-block="morning"] .day__bar');
+  const track = page.locator('[data-block="morning"] .day__track');
+  const bg = (l: typeof bar) => l.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await bg(bar)).not.toBe('rgba(0, 0, 0, 0)');
+  expect(await bg(bar)).not.toBe(await bg(track));
+});
+
+test('the hero photo loads first; the rest wait until scrolled to', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('.hero img')).toHaveAttribute('loading', 'eager');
+  await page.goto('/room/');
+  for (const img of await page.locator('.gallery img').all()) await expect(img).toHaveAttribute('loading', 'lazy');
+});
+
+test('each length on the booking page links to its own booking calendar', async ({ page }) => {
+  await page.goto('/book/');
+  await expect(page.locator('[data-booking-pending]')).toHaveCount(0);
+  for (const block of blocks) {
+    await expect(page.getByRole('link', { name: `Book the ${block.name.toLowerCase()}`, exact: true })).toHaveAttribute('href', block.bookingUrl);
+  }
+  await expect(page.getByRole('link', { name: 'Book by the hour', exact: true })).toHaveAttribute('href', site.booking.hour);
+  await expect(page.getByRole('main').getByText('Phone', { exact: true })).toBeVisible();
+});
+
+test('the home and room pages show prices without Book buttons, which live on the booking page', async ({ page }) => {
+  for (const path of ['/', '/room/']) {
+    await page.goto(path);
+    await expect(page.locator('.day__book')).toHaveCount(0);
+  }
+});
+
+test('the booking page states the policy before anyone books, and links the full terms', async ({ page }) => {
+  await page.goto('/book/');
+  await expect(page.getByRole('heading', { name: 'Before you book' })).toBeVisible();
+  await page.getByRole('link', { name: 'Read the rental terms' }).click();
+  await expect(page).toHaveURL(/\/terms\/$/);
+  await expect(page.getByRole('heading', { name: 'Cancellations and refunds' })).toBeVisible();
+});
+
+test('the room photos line up, even when one caption runs to two lines', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'one column on phones');
+  await page.goto('/room/');
+  const tops = await page.locator('.gallery .photo__caption').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+});
+
+test('photos not yet supplied say so, and say what they will show', async ({ page }) => {
+  await page.goto('/room/');
+  const gallery = page.getByRole('region', { name: 'Photos of the room' });
+  await expect(gallery.getByRole('figure')).toHaveCount(3);
+  await expect(gallery.getByText('Photo to come').first()).toBeVisible();
+  await expect(gallery.locator('figcaption [data-tbd]')).toHaveCount(3);
+});
+
+test('placeholder copy carries the launch-gate marker', async ({ page }) => {
+  await page.goto('/room/');
+  await expect(page.locator('[data-tbd]').first()).toBeAttached();
+});
+
+test('the contact page links the phone number and email it shows, and the map', async ({ page }) => {
+  await page.goto('/contact/');
+  const main = page.getByRole('main');
+  for (const point of Object.values(site.contact)) {
+    await expect(main.getByRole('link', { name: String(point.label), exact: true })).toHaveAttribute('href', point.href);
+  }
+  await expect(main.getByRole('link', { name: 'Open in maps' })).toHaveAttribute('href', site.mapHref);
+  await expect(main.locator('[data-tbd]')).toHaveCount(0); // the booking hours are set (the Google booking pages)
+});
+
+test('pages are noindex until launch', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+});
+
+test('the 404 page has no canonical URL to point search engines at', async ({ page }) => {
+  await page.goto('/no-such-page/');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+});
+
+test('robots.txt lets crawlers in, and the sitemap is valid XML', async ({ request }) => {
+  const robots = await request.get('/robots.txt');
+  expect(robots.ok()).toBe(true);
+  expect(await robots.text()).toContain('Allow: /');
+  const sitemap = await request.get('/sitemap.xml');
+  expect(sitemap.ok()).toBe(true);
+  expect(await sitemap.text()).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+});
+
+test('the icons and share image the pages point to exist', async ({ page, request }) => {
+  await page.goto('/');
+  const hrefs = await page
+    .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+    .evaluateAll((links) => links.map((l) => l.getAttribute('href')!));
+  for (const href of [...hrefs, '/og-image.png', '/logo.png']) {
+    expect((await request.get(href)).ok(), href).toBe(true);
+  }
+});
+
+test('images carry their size, so nothing jumps as they load', async ({ page }) => {
+  for (const path of ['/', '/room/']) {
+    await page.goto(path);
+    for (const img of await page.locator('img').all()) {
+      await expect(img).toHaveAttribute('width', /\d+/);
+      await expect(img).toHaveAttribute('height', /\d+/);
+    }
+  }
+});
+
+test.describe('phone menu', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phone layout only');
+
+  test('is closed from the first paint', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+  });
+
+  test('opens, navigates and closes with Escape', async ({ page }) => {
+    await page.goto('/');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    const room = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'The room', exact: true });
+
+    await menu.click();
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await expect(room).toBeVisible();
+
+    await room.focus();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu).toBeFocused();
+
+    await menu.click();
+    await room.click();
+    await expect(page).toHaveURL(/\/room\/$/);
+  });
+
+  test('works from the keyboard alone', async ({ page }) => {
+    await page.goto('/');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await menu.focus();
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Home', exact: true })).toBeFocused();
+  });
+
+  test('Escape leaves focus alone when it is outside the menu', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const cta = page.getByRole('main').getByRole('link', { name: bookCta.label }).first();
+    await cta.focus();
+    await page.keyboard.press('Escape');
+    await expect(cta).toBeFocused();
+  });
+
+  test('the bar stays one row from 320px wide, with the booking button once it fits', async ({ page }) => {
+    for (const width of [320, 360, 390, 480, 600]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      const banner = page.getByRole('banner').first();
+      const barCta = banner.locator('.header__cta');
+      if (width >= 480) await expect(barCta, `${width}px`).toBeVisible();
+      else await expect(barCta, `${width}px`).toBeHidden();
+      expect((await banner.boundingBox())!.height, `${width}px`).toBeLessThanOrEqual(80);
+    }
+  });
+
+  test('closes when focus moves past it, so it never covers the focused element', async ({ page }) => {
+    await page.goto('/');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await menu.click();
+    const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
+    await links.last().focus();
+    await page.keyboard.press('Tab');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('every menu link can be reached on a short, zoomed-in screen', async ({ page }) => {
+    // 320×256 CSS px is a 1280×1024 screen at 400% zoom (WCAG 1.4.10).
+    await page.setViewportSize({ width: 320, height: 256 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const last = page.getByRole('navigation', { name: 'Main' }).getByRole('link').last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+  });
+
+  test('the current page is marked in the menu', async ({ page }) => {
+    await page.goto('/contact/');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Contact' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+});
+
+test.describe('without JavaScript on a phone', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phone layout only');
+  test.use({ javaScriptEnabled: false });
+
+  test('the links show and the header does not stick', async ({ page }) => {
+    await page.goto('/');
+    const main = page.getByRole('navigation', { name: 'Main' });
+    await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
+    await expect(main.getByRole('link', { name: 'The room', exact: true })).toBeVisible();
+    await expect(main.getByRole('link', { name: bookCta.label })).toBeVisible();
+    await expect(page.getByRole('banner').first()).not.toHaveCSS('position', 'sticky');
+  });
+});
+
+test.describe('desktop nav', () => {
+  test.skip(({ isMobile }) => isMobile, 'desktop layout only');
+
+  test('shows every link with no menu button', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
+    for (const name of [...nav.map((n) => n.label), bookCta.label]) {
+      await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true })).toBeVisible();
+    }
+  });
+
+  test('every nav label is the title of the page it opens', async ({ page }) => {
+    // Home is the one exception: its title is the brand line, not the word "Home".
+    for (const item of [...nav, bookCta].filter((i) => i.href !== '/')) {
+      await page.goto(item.href);
+      await expect(page).toHaveTitle(new RegExp(`^${item.label} · `));
+    }
+  });
+
+  test('the header stays at the top while the page scrolls', async ({ page }) => {
+    await page.goto('/room/');
+    await page.mouse.wheel(0, 1500);
+    await expect(page.getByRole('banner').first().getByRole('link', { name: bookCta.label })).toBeInViewport();
+  });
+});
+
+/** Every revealed element and every child of a staggered group, with its opacity and the day bars' transforms. */
+const revealState = (page: Page) =>
+  page.evaluate(() => {
+    const targets = [...document.querySelectorAll<HTMLElement>('[data-reveal]')].flatMap((el) =>
+      el.dataset.reveal === 'stagger' ? [...el.children] : [el],
+    );
+    return {
+      count: targets.length,
+      hidden: targets.filter((el) => getComputedStyle(el).opacity !== '1').length,
+      squashedBars: [...document.querySelectorAll('.day__bar')].filter((el) => getComputedStyle(el).transform !== 'none').length,
+    };
+  });
+
+/** Scrolls to every revealed element in turn, then waits for every time-based animation to finish (the header's shadow follows the scroll position instead, so it never "finishes"). */
+const scrollThrough = async (page: Page) => {
+  for (const el of await page.locator('[data-reveal]').all()) await el.scrollIntoViewIfNeeded();
+  // The observer reports a moment after the scroll, so wait until it has seen everything.
+  await expect(page.locator('[data-reveal]:not(.is-in)')).toHaveCount(0);
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished)));
+};
+
+test.describe('motion', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test('content below the fold waits for the scroll, then ends fully shown', async ({ page }) => {
+    await page.goto('/room/');
+    // The day plan starts below the fold at both sizes, so it is held back until scrolled to.
+    await expect(page.locator('.day')).not.toBeInViewport();
+    expect((await revealState(page)).hidden).toBeGreaterThan(0);
+    await scrollThrough(page);
+    expect(await revealState(page)).toMatchObject({ hidden: 0, squashedBars: 0 });
+  });
+
+  for (const path of pages) {
+    test(`${path} has no axe violations once the motion has played`, async ({ page }) => {
+      await page.goto(path);
+      await scrollThrough(page);
+      expect((await revealState(page)).hidden).toBe(0);
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+    });
+  }
+
+  test('nothing is still moving once the arrival has played', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished)));
+    // Finished, not looping: an endless animation would never resolve the line above.
+    expect(await page.evaluate(() => document.getAnimations().filter((a) => a.timeline === document.timeline && a.playState === 'running').length)).toBe(0);
+  });
+});
+
+test('with reduced motion nothing is held back and nothing animates', async ({ page }) => {
+  await page.goto('/room/');
+  const state = await revealState(page);
+  expect(state.count).toBeGreaterThan(0);
+  expect(state).toMatchObject({ hidden: 0, squashedBars: 0 });
+  // The header's scroll-linked shadow is a fade tied to scroll position, not motion, so it stays.
+  expect(await page.evaluate(() => document.getAnimations().filter((a) => a.timeline === document.timeline).length)).toBe(0);
+});
+
+test.describe('motion without JavaScript', () => {
+  test.use({ javaScriptEnabled: false, reducedMotion: 'no-preference' });
+
+  test('nothing is ever held back for a script that cannot run', async ({ page }) => {
+    await page.goto('/room/');
+    await page.locator('footer').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1500); // longer than any arrival animation
+    expect(await revealState(page)).toMatchObject({ hidden: 0, squashedBars: 0 });
+  });
+});

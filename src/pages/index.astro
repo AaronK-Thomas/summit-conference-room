@@ -1,0 +1,354 @@
+---
+import Base from '../layouts/Base.astro';
+import Copy from '../components/Copy.astro';
+import ContactList from '../components/ContactList.astro';
+import DayPlan from '../components/DayPlan.astro';
+import Eyebrow from '../components/Eyebrow.astro';
+import { getImage } from 'astro:assets';
+import mountainWhite from '../assets/brand/mountain-white.png';
+import Photo from '../components/Photo.astro';
+import Ridge from '../components/Ridge.astro';
+import { bookCta, copy, photos, site } from '../content/site';
+
+const t = copy.home;
+const room = copy.room;
+const eb = copy.eyebrows.home;
+// The contact card's mountain is a background, cropped by the card, so nothing reaches past the screen's edge.
+const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp' });
+---
+
+<Base>
+  <section class="hero surface-navy" aria-labelledby="hero-title">
+    <div class="wrap hero__grid">
+      <div class="hero__text">
+        <p class="label hero__place">{room.label}</p>
+        <span class="peak-rule"></span>
+        <h1 id="hero-title">{site.tagline}</h1>
+        <p class="hero__line">{site.supportingLine}</p>
+        <p class="hero__intro"><Copy value={room.intro} /></p>
+        <div class="actions">
+          <a class="button button--primary" href={bookCta.href}>{bookCta.label}</a>
+          <a class="button button--secondary" href="/room/">{t.roomLink}</a>
+        </div>
+      </div>
+      <div class="hero__photo">
+        <Photo photo={photos[0]} priority />
+      </div>
+    </div>
+    <Ridge />
+  </section>
+
+  <section class="section" aria-labelledby="room-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={1} label={eb[0]} />
+        <h2 id="room-title">{t.roomTitle}</h2>
+        <p class="lede"><Copy value={room.capacity} /></p>
+        <aside class="story" aria-label={copy.story.label}>
+          <p class="label story__label">{copy.story.label}</p>
+          <p class="story__text">{copy.story.text}</p>
+        </aside>
+      </div>
+      <div>
+        <ul class="features bare-list" data-reveal="stagger">
+          {
+            room.features.map((f) => (
+              <li class="tile">
+                <svg class="features__mark" viewBox="0 0 32 24" aria-hidden="true" focusable="false">
+                  <polygon class="features__peak" points="0,24 12,2 24,24" />
+                  <polygon class="features__facet" points="12,2 9,24 17,24" />
+                  <polygon class="features__peak features__peak--small" points="16,24 24,10 32,24" />
+                </svg>
+                <strong>
+                  <Copy value={f.name} />
+                </strong>
+                <span class="features__detail">
+                  <Copy value={f.detail} />
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="more" data-reveal><a href="/room/">{t.roomLink}</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section surface-sky" aria-labelledby="blocks-title">
+    <div class="wrap">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={2} label={eb[1]} />
+        <h2 id="blocks-title">{t.blocksTitle}</h2>
+        <p class="lede"><Copy value={t.blocksLede} /></p>
+      </div>
+      <DayPlan label={copy.roomPage.dayLabel} showPrices />
+      <div class="actions blocks__actions" data-reveal>
+        <a class="button button--primary" href={bookCta.href}>{bookCta.label}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="steps-title">
+    <div class="wrap">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={3} label={eb[2]} />
+        <h2 id="steps-title">{t.stepsTitle}</h2>
+      </div>
+      <ol class="steps bare-list" data-reveal="stagger">
+        {
+          t.steps.map((step, i) => (
+            <li class="steps__item tile">
+              <span class="steps__number" aria-hidden="true">
+                {i + 1}
+              </span>
+              <h3>{step.title}</h3>
+              <p>
+                <Copy value={step.body} />
+              </p>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="find-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={4} label={eb[3]} />
+        <h2 id="find-title">{t.findTitle}</h2>
+      </div>
+      <div class="find-card surface-navy" data-reveal style={`--mark: url(${findMark.src})`}>
+        <ContactList withAddress />
+      </div>
+    </div>
+  </section>
+
+  <section class="section surface-navy closing" aria-labelledby="closing-title">
+    <div class="wrap closing__inner" data-reveal="stagger">
+      <span class="peak-rule"></span>
+      <h2 id="closing-title" class="display">{t.closingTitle}</h2>
+      <a class="button button--primary" href={bookCta.href}>{bookCta.label}</a>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hero {
+    padding-top: clamp(2.5rem, 1.5rem + 4vw, 5rem);
+    background:
+      radial-gradient(ellipse 70% 80% at 90% 0%, rgb(70 112 140 / 0.45), rgb(70 112 140 / 0) 70%),
+      var(--paper);
+  }
+
+  .hero__grid {
+    display: grid;
+    gap: 2.5rem 4rem;
+    align-items: center;
+    padding-bottom: clamp(2rem, 1rem + 3vw, 3.5rem);
+  }
+
+  @media (width >= 56rem) {
+    .hero__grid {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+  }
+
+  .hero__text {
+    display: grid;
+    gap: 1.25rem;
+    justify-items: start;
+  }
+
+  .hero__place {
+    color: var(--ink-soft);
+  }
+
+  .hero h1 {
+    max-width: 12em;
+  }
+
+  /* The brand's supporting line, set as the guide sets it: Barlow Condensed, bold. */
+  .hero__line {
+    font-family: var(--label);
+    font-weight: 600;
+    font-size: var(--step-1);
+    letter-spacing: 0.02em;
+    color: var(--ink-soft);
+  }
+
+  .hero__intro {
+    max-width: 34em;
+  }
+
+  .hero .actions {
+    margin-top: 0.5rem;
+  }
+
+  /* On Navy the photo caption reads in Sky, like the rest of the soft text there. */
+  .hero__photo {
+    color: var(--ink-soft);
+  }
+
+  /* The brand's story, in the space beside the features: a Sage rule and the guide's own words. */
+  .story {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: clamp(1rem, 0.5rem + 2vw, 2.5rem);
+    padding-left: 1.25rem;
+    border-left: 3px solid var(--sage);
+  }
+
+  .story__label {
+    color: var(--ink-soft);
+  }
+
+  .story__text {
+    font-size: var(--step-1);
+    line-height: 1.5;
+  }
+
+  .features {
+    display: grid;
+    gap: 1rem;
+  }
+
+  @media (width >= 40rem) {
+    .features {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .features li {
+    display: grid;
+    align-content: start;
+    gap: 0.25rem;
+  }
+
+  .features__mark {
+    width: 2.5rem;
+    height: auto;
+    margin-bottom: 0.5rem;
+  }
+
+  .features__peak {
+    fill: var(--navy);
+  }
+
+  .features__peak--small {
+    fill: var(--rise);
+  }
+
+  .features__facet {
+    fill: var(--sage);
+  }
+
+  @media (forced-colors: active) {
+    .features__mark polygon {
+      fill: CanvasText;
+    }
+  }
+
+  .features__detail {
+    color: var(--ink-soft);
+  }
+
+  .more {
+    margin-top: 1.75rem;
+    font-weight: 600;
+  }
+
+  .more a {
+    display: inline-block;
+    padding-block: 0.5rem;
+  }
+
+  .more a::after {
+    content: '→' / '';
+    display: inline-block;
+    margin-left: 0.4em;
+  }
+
+  .blocks__actions {
+    margin-top: 2rem;
+  }
+
+  .steps {
+    display: grid;
+    gap: 2rem;
+    counter-reset: none;
+  }
+
+  @media (width >= 48rem) {
+    .steps {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .steps__item {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+  }
+
+  /* The step's number on a Navy badge with one cut corner: the steps really are a sequence. */
+  .steps__number {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    margin-bottom: 0.75rem;
+    background: var(--navy);
+    clip-path: polygon(0 0, 100% 0, 100% 70%, 70% 100%, 0 100%);
+    font-family: var(--display);
+    font-size: var(--step-2);
+    line-height: 1;
+    color: var(--white);
+  }
+
+  @media (forced-colors: active) {
+    .steps__number {
+      border: 2px solid CanvasText;
+      clip-path: none;
+    }
+  }
+
+  /* Where to find us: the details on a Navy card, the white mountain rising out of its corner. */
+  .find-card {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    background:
+      radial-gradient(ellipse 80% 90% at 100% 100%, rgb(70 112 140 / 0.5), rgb(70 112 140 / 0) 70%),
+      var(--paper);
+  }
+
+  .find-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--mark) no-repeat right -2.5rem bottom -1.5rem / 14rem auto;
+    opacity: 0.08;
+    pointer-events: none;
+  }
+
+  .find-card :global(.contact-list) {
+    position: relative;
+  }
+
+  .steps__item p {
+    color: var(--ink-soft);
+  }
+
+  .closing {
+    background:
+      radial-gradient(ellipse 60% 120% at 0% 100%, rgb(70 112 140 / 0.4), rgb(70 112 140 / 0) 70%),
+      var(--paper);
+  }
+
+  .closing__inner {
+    display: grid;
+    gap: 1.5rem;
+    justify-items: start;
+  }
+</style>

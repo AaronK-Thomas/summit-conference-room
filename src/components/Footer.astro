@@ -1,0 +1,125 @@
+---
+import { Image } from 'astro:assets';
+import logo from '../assets/brand/logo-horizontal-white.png';
+import Copy from './Copy.astro';
+import { bookCta, copy, legalLinks, nav, site } from '../content/site';
+
+const year = new Date().getFullYear(); // build year; the site is rebuilt on every content change
+const { phone, email } = site.contact;
+---
+
+<footer class="footer surface-navy">
+  <div class="wrap footer__grid">
+    <div class="footer__brand">
+      <!-- The white logo on Navy: the guide's version for dark panels. -->
+      <Image class="footer__logo" src={logo} alt={copy.logoAlt} height={48} densities={[1, 2]} />
+      <p class="footer__line">{site.supportingLine}</p>
+    </div>
+    <nav aria-label="Footer">
+      <ul class="bare-list">
+        {
+          [...nav, bookCta].map((item) => (
+            <li>
+              <a href={item.href}>{item.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <address class="footer__contact">
+      <ul class="bare-list">
+        <li><Copy value={phone.label} href={phone.href} /></li>
+        <li><Copy value={email.label} href={email.href} /></li>
+        <li class="footer__address">
+          {
+            site.address.map((line) => (
+              <span>
+                <Copy value={line} />
+              </span>
+            ))
+          }
+        </li>
+      </ul>
+    </address>
+  </div>
+  <div class="wrap">
+    <div class="footer__legal">
+      <p>© {year} <span translate="no">{copy.footer.rights}</span></p>
+      <ul class="footer__legal-links bare-list">
+        {
+          legalLinks.map((l) => (
+            <li>
+              <a href={l.href}>{l.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</footer>
+
+<style>
+  /* A hairline on top, so a Navy band just above (the home page's closing call) stays its own band. */
+  .footer {
+    border-top: 1px solid var(--rule);
+    padding: 3.5rem 0 max(2rem, env(safe-area-inset-bottom));
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+  }
+
+  .footer__grid {
+    display: grid;
+    gap: 2rem;
+  }
+
+  .footer__brand :global(.footer__logo) {
+    width: auto;
+    height: 3rem;
+    margin-bottom: 1rem;
+  }
+
+  .footer__line {
+    font-family: var(--label);
+    font-weight: 600;
+    font-size: var(--step-0);
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+
+  .footer a {
+    display: inline-block;
+    padding-block: 0.625rem;
+    color: var(--ink);
+  }
+
+  .footer__contact {
+    font-style: normal;
+  }
+
+  .footer__address {
+    display: grid;
+    padding-block: 0.625rem;
+  }
+
+  .footer__legal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1.5rem;
+    margin-top: 2.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .footer__legal-links {
+    display: flex;
+    gap: 0 1.5rem;
+  }
+
+  @media (width >= 48rem) {
+    .footer__grid {
+      grid-template-columns: 2fr 1fr 1.5fr;
+    }
+  }
+</style>

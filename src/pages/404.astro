@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { bookCta, copy } from '../content/site';
+
+const t = copy.notFound;
+---
+
+<Base title={t.title} description={t.lede} noindex>
+  <PageHead title={t.title} lede={t.lede} />
+  <section class="section">
+    <div class="wrap actions">
+      <a class="button button--primary" href="/">{t.home}</a>
+      <a class="button button--secondary" href={bookCta.href}>{bookCta.label}</a>
+    </div>
+  </section>
+</Base>

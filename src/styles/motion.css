@@ -1,0 +1,295 @@
+/*
+ * Motion. Calm and brief, in the brand's "quietly confident" voice: things settle into place, the
+ * ridgeline rises, the day plan draws itself. Nothing loops and nothing moves on its own after it
+ * has arrived.
+ *
+ * Rules:
+ * - Only transform and opacity move, so nothing reflows and nothing shifts the layout (CLS).
+ * - Everything sits inside `prefers-reduced-motion: no-preference`. With reduced motion the page is
+ *   simply there, in its final state.
+ * - Reveal on scroll is opt-in per element with `data-reveal` (the element) or
+ *   `data-reveal="stagger"` (its children, one after another). It only hides anything when the
+ *   `reveal` class is on <html>, which the head script sets only where IntersectionObserver exists.
+ *   The observer at the end of <body> adds `is-in` once an element comes into view. Without
+ *   JavaScript, or without the observer, nothing is ever hidden.
+ * - Animations use `backwards` fill, never `forwards`, so once one ends the element's own styles
+ *   (hover lifts, high-contrast colours) take over again.
+ */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --reveal-time: 750ms;
+  --stagger: 90ms;
+}
+
+@keyframes summit-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+
+@keyframes summit-settle {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes summit-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes summit-peak {
+  from {
+    transform: translateY(65%);
+  }
+}
+
+@keyframes summit-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@keyframes summit-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+/* The header's shadow, faded in by scroll position (below). */
+@keyframes summit-shadow-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---- Arrival: the top of each page settles in on load ---------------------------------- */
+
+  .hero__text > *,
+  .page-head__inner > * {
+    animation: summit-rise 800ms var(--ease-out) backwards;
+  }
+
+  .hero__text > :nth-child(2),
+  .page-head__inner > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .hero__text > :nth-child(3),
+  .page-head__inner > :nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .hero__text > :nth-child(4) {
+    animation-delay: 220ms;
+  }
+  .hero__text > :nth-child(5) {
+    animation-delay: 300ms;
+  }
+  .hero__text > :nth-child(6) {
+    animation-delay: 380ms;
+  }
+
+  /* The Sage rule above a headline draws itself from the left. */
+  .hero__text > .peak-rule,
+  .page-head__inner > .peak-rule {
+    transform-origin: left center;
+    animation: summit-draw 900ms var(--ease-out) 120ms backwards;
+  }
+
+  .hero__photo {
+    animation: summit-settle 1100ms var(--ease-out) 200ms backwards;
+  }
+
+  /* The ridgeline: the white page rises into the Navy band, then the coloured facets catch the light. */
+  .ridge polygon {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+
+  .ridge__land {
+    animation: summit-peak 1200ms var(--ease-out) 150ms backwards;
+  }
+
+  .ridge__sky,
+  .ridge__sage,
+  .ridge__rise {
+    animation: summit-pop 700ms var(--ease-out) backwards;
+  }
+
+  .ridge__sage {
+    animation-delay: 700ms;
+  }
+  .ridge__sky {
+    animation-delay: 820ms;
+  }
+  .ridge__sky:last-of-type {
+    animation-delay: 940ms;
+  }
+  .ridge__rise {
+    animation-delay: 1060ms;
+  }
+
+  /* ---- Reveal on scroll ------------------------------------------------------------------- */
+
+  .reveal [data-reveal]:not([data-reveal='stagger']):not(.is-in),
+  .reveal [data-reveal='stagger']:not(.is-in) > * {
+    opacity: 0;
+  }
+
+  .reveal [data-reveal]:not([data-reveal='stagger']).is-in,
+  .reveal [data-reveal='stagger'].is-in > * {
+    animation: summit-rise var(--reveal-time) var(--ease-out) backwards;
+  }
+
+  .reveal [data-reveal='stagger'].is-in > :nth-child(2) {
+    animation-delay: calc(var(--stagger) * 1);
+  }
+  .reveal [data-reveal='stagger'].is-in > :nth-child(3) {
+    animation-delay: calc(var(--stagger) * 2);
+  }
+  .reveal [data-reveal='stagger'].is-in > :nth-child(4) {
+    animation-delay: calc(var(--stagger) * 3);
+  }
+  .reveal [data-reveal='stagger'].is-in > :nth-child(5) {
+    animation-delay: calc(var(--stagger) * 4);
+  }
+  .reveal [data-reveal='stagger'].is-in > :nth-child(6) {
+    animation-delay: calc(var(--stagger) * 5);
+  }
+  .reveal [data-reveal='stagger'].is-in > :nth-child(n + 7) {
+    animation-delay: calc(var(--stagger) * 6);
+  }
+
+  /* A Sage rule in a revealed group draws instead of rising. */
+  .reveal [data-reveal='stagger'].is-in > .peak-rule {
+    transform-origin: left center;
+    animation-name: summit-draw;
+  }
+
+  /* The day plan: each block's bar draws across its part of the day, after its row arrives. */
+  .reveal [data-reveal]:not(.is-in) .day__bar {
+    transform: scaleX(0);
+  }
+
+  .reveal [data-reveal].is-in .day__bar {
+    transform-origin: left center;
+    animation: summit-draw 1100ms var(--ease-out) backwards;
+  }
+
+  .reveal [data-reveal].is-in > :nth-child(1) .day__bar {
+    animation-delay: 250ms;
+  }
+  .reveal [data-reveal].is-in > :nth-child(2) .day__bar {
+    animation-delay: 400ms;
+  }
+  .reveal [data-reveal].is-in > :nth-child(3) .day__bar {
+    animation-delay: 550ms;
+  }
+
+  /* The little Sage-shaped facets on a list pop up from their base, one by one. */
+  .reveal [data-reveal]:not(.is-in) > li::before {
+    transform: scale(0);
+  }
+
+  .reveal [data-reveal].is-in > li::before {
+    transform-origin: 50% 100%;
+    animation: summit-pop 600ms var(--ease-out) backwards;
+  }
+
+  .reveal [data-reveal].is-in > li:nth-child(1)::before {
+    animation-delay: 200ms;
+  }
+  .reveal [data-reveal].is-in > li:nth-child(2)::before {
+    animation-delay: 290ms;
+  }
+  .reveal [data-reveal].is-in > li:nth-child(3)::before {
+    animation-delay: 380ms;
+  }
+  .reveal [data-reveal].is-in > li:nth-child(4)::before {
+    animation-delay: 470ms;
+  }
+  .reveal [data-reveal].is-in > li:nth-child(5)::before {
+    animation-delay: 560ms;
+  }
+  .reveal [data-reveal].is-in > li:nth-child(n + 6)::before {
+    animation-delay: 650ms;
+  }
+
+  /* ---- Things you touch ------------------------------------------------------------------- */
+
+  /* Buttons lift a little under the pointer and press down when clicked. */
+  .button {
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      transform 220ms var(--ease-out);
+  }
+
+  .button:hover {
+    transform: translateY(-2px);
+  }
+
+  .button:active {
+    transform: translateY(0);
+    transition-duration: 60ms;
+  }
+
+  /* "See the room" and similar text links: the arrow leans the way you're going. */
+  .more a::after {
+    transition: transform 220ms var(--ease-out);
+  }
+
+  .more a:hover::after {
+    transform: translateX(0.25rem);
+  }
+
+  /* The phone menu drops in. */
+  .js .nav[data-open='true'] {
+    animation: summit-drop 220ms var(--ease-out);
+  }
+}
+
+/* The header gains a soft shadow once the page scrolls under it. Driven by scroll position, so it
+   needs no script; browsers without scroll timelines keep the plain hairline. A fade, not motion,
+   so it stays with reduced motion too. */
+@supports (animation-timeline: scroll()) {
+  .header::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: 0.75rem;
+    background: linear-gradient(rgb(14 58 90 / 0.12), rgb(14 58 90 / 0));
+    opacity: 0;
+    pointer-events: none;
+    animation: summit-shadow-in linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 5rem;
+  }
+}
+
+/* Paper never animates, and everything is shown. */
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
+
+  .reveal [data-reveal],
+  .reveal [data-reveal] > * {
+    opacity: 1 !important;
+  }
+
+  .reveal [data-reveal] .day__bar,
+  .reveal [data-reveal] > li::before {
+    transform: none !important;
+  }
+}

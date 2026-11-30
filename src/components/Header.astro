@@ -1,0 +1,338 @@
+---
+import { Image } from 'astro:assets';
+import logo from '../assets/brand/logo-horizontal.png';
+import { bookCta, copy, nav } from '../content/site';
+
+const path = Astro.url.pathname;
+const current = (href: string) => (path === href ? 'page' : undefined);
+---
+
+<header class="header">
+  <div class="wrap header__bar">
+    <!-- The full-colour horizontal logo on white: the brand guide's default, and its layout for
+         headers. Its alt text is the logo's own words, so voice control users can say what they see
+         (WCAG 2.5.3). -->
+    <a class="wordmark" href="/" translate="no">
+      <Image src={logo} alt={copy.logoAlt} height={44} densities={[1, 2]} loading="eager" fetchpriority="high" />
+    </a>
+
+    <div class="header__actions">
+      <!-- Wider phones: the call to action stays in the bar, one tap away on every screen. -->
+      <a class="button button--primary header__cta" href={bookCta.href} aria-current={current(bookCta.href)}
+        >{bookCta.label}</a
+      >
+      <!-- Shown only on narrow screens with JavaScript (html.js, set before first paint). -->
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">
+        <!-- Three lines that fold into a cross while the menu is open. -->
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <path class="menu-button__line menu-button__line--top" d="M4 7h16"></path>
+          <path class="menu-button__line menu-button__line--mid" d="M4 12h16"></path>
+          <path class="menu-button__line menu-button__line--low" d="M4 17h16"></path>
+        </svg>
+        <span class="visually-hidden">{copy.menu}</span>
+      </button>
+    </div>
+
+    <nav id="site-nav" class="nav" aria-label="Main">
+      <ul class="nav__list bare-list">
+        {
+          nav.map((item) => (
+            <li>
+              <a href={item.href} aria-current={current(item.href)}>
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <a class="button button--primary nav__cta" href={bookCta.href} aria-current={current(bookCta.href)}
+        >{bookCta.label}</a
+      >
+    </nav>
+  </div>
+</header>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.menu-button');
+  const nav = document.getElementById('site-nav');
+  if (button && nav) {
+    const isOpen = () => button.getAttribute('aria-expanded') === 'true';
+    const setOpen = (open: boolean) => {
+      button.setAttribute('aria-expanded', String(open));
+      nav.dataset.open = String(open);
+    };
+    button.addEventListener('click', () => setOpen(!isOpen()));
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !isOpen()) return;
+      // Return focus to the button only if it was in the menu; otherwise leave it where it is.
+      const focusWasInMenu = nav.contains(document.activeElement);
+      setOpen(false);
+      if (focusWasInMenu) button.focus();
+    });
+    // Close the menu once focus moves on past it, so the open sheet never covers what has focus.
+    const header = button.closest('header');
+    header?.addEventListener('focusout', (e) => {
+      const next = e.relatedTarget;
+      if (isOpen() && next instanceof Node && !header.contains(next)) setOpen(false);
+    });
+    // Close the menu when the layout changes, so it is never left open behind the desktop nav.
+    window.matchMedia('(width < 48rem)').addEventListener('change', () => setOpen(false));
+  }
+</script>
+
+<style>
+  .header {
+    position: relative; /* holds the scroll shadow (motion.css) where the bar isn't sticky */
+    background: var(--white);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* Sticky only where the bar stays one row tall: wide screens, or narrow screens with the menu.
+     Without JavaScript a narrow bar wraps to several rows and would cover anchors and focus. */
+  @media (width >= 48rem) {
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+  }
+
+  @media (width < 48rem) {
+    :global(.js) .header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+  }
+
+  .header__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    min-height: var(--header-h);
+    padding-block: 0.625rem;
+  }
+
+  .wordmark {
+    display: block;
+    border-radius: 2px;
+  }
+
+  .wordmark img {
+    width: auto;
+    height: 2.75rem;
+  }
+
+  @media (width < 30rem) {
+    .wordmark img {
+      height: 2.25rem;
+    }
+  }
+
+  .header__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .header__cta {
+    display: none;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+    font-size: var(--step--1);
+  }
+
+  .menu-button {
+    display: none;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem;
+    border: 2px solid var(--ink);
+    border-radius: var(--radius);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .menu-button svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: square;
+  }
+
+  .menu-button:hover {
+    background: var(--mist);
+  }
+
+  .menu-button__line {
+    transform-origin: 12px 12px;
+  }
+
+  .menu-button[aria-expanded='true'] .menu-button__line--top {
+    transform: rotate(45deg) translateY(5px);
+  }
+
+  .menu-button[aria-expanded='true'] .menu-button__line--mid {
+    opacity: 0;
+  }
+
+  .menu-button[aria-expanded='true'] .menu-button__line--low {
+    transform: rotate(-45deg) translateY(-5px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .menu-button__line {
+      transition:
+        transform 250ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 150ms ease;
+    }
+  }
+
+  .menu-button[aria-expanded='true'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 2rem;
+    width: 100%;
+  }
+
+  .nav__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
+  }
+
+  .nav__list a {
+    display: inline-block;
+    padding-block: 0.625rem;
+    font-family: var(--label);
+    font-weight: 600;
+    font-size: var(--step-1);
+    letter-spacing: 0.02em;
+    text-decoration: none;
+  }
+
+  .nav__list a:hover,
+  .nav__list a[aria-current] {
+    text-decoration: underline;
+    text-decoration-color: var(--sage);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.3em;
+  }
+
+  /* On the booking page the call to action is where you already are: show it as current. */
+  .header__cta[aria-current='page'],
+  .nav__cta[aria-current='page'] {
+    background: transparent;
+    color: var(--ink);
+  }
+
+  @media (width < 48rem) {
+    .header__bar {
+      column-gap: 0.75rem;
+    }
+
+    .nav__cta {
+      width: 100%;
+    }
+
+    /* With JavaScript: the menu is a drop-down sheet behind the Menu button. */
+    :global(.js) .menu-button {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    :global(.js) .nav:not([data-open='true']) {
+      display: none;
+    }
+
+    /* Capped to the screen and scrollable, so on a short or zoomed screen every link can still be
+       reached (WCAG 1.4.10). */
+    :global(.js) .nav[data-open='true'] {
+      display: grid;
+      gap: 0.75rem;
+      max-height: calc(100dvh - var(--header-h) - 1rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-block: 0.5rem 1rem;
+    }
+
+    :global(.js) .nav__list {
+      display: grid;
+      gap: 0;
+    }
+
+    :global(.js) .nav__list a {
+      display: block;
+      padding-block: 0.75rem;
+      border-bottom: 1px solid var(--rule);
+    }
+  }
+
+  /* The bar's own button replaces the one in the menu wherever it fits beside Menu. */
+  @media (30rem <= width < 48rem) {
+    :global(.js) .header__cta {
+      display: inline-flex;
+    }
+
+    :global(.js) .nav__cta {
+      display: none;
+    }
+  }
+
+  @media (width >= 48rem) {
+    .nav {
+      width: auto;
+    }
+
+    /* Wide screens: a Sage bar that grows from the left under the link you point at, and stays
+       under the page you're on. Replaces the underline above. */
+    .nav__list a {
+      position: relative;
+    }
+
+    .nav__list a:hover,
+    .nav__list a[aria-current] {
+      text-decoration: none;
+    }
+
+    .nav__list a::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0.25rem;
+      height: 3px;
+      background: var(--sage);
+      transform: scaleX(0);
+      transform-origin: left center;
+    }
+
+    .nav__list a:hover::after,
+    .nav__list a[aria-current]::after {
+      transform: scaleX(1);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .nav__list a::after {
+        transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+    }
+
+    @media (forced-colors: active) {
+      .nav__list a::after {
+        background: CanvasText;
+      }
+    }
+  }
+</style>

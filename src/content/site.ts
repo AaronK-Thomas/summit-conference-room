@@ -1,0 +1,313 @@
+/**
+ * Every word on the site lives here, so Rise can review the copy in one file. Pages and components
+ * only arrange it.
+ *
+ * `tbd(...)` marks text we do not have yet, or that Rise has not approved. It renders as normal text
+ * with a hidden `data-tbd` attribute, and in places that cannot hold markup (titles, meta tags, image
+ * descriptions) it carries a visible "TBD: " prefix. `npm run check:placeholders` fails while any of
+ * either is left in the build. Do not replace a `tbd(...)` with a guess: prices, times, policies and
+ * what the room has must be true (plan: summit/plans/aaron/websites/summit-conf-room-booking-website.md).
+ *
+ * Not placeholders: the brand's own lines from the Summit brand guide (November 2026), and the words
+ * that only explain how the site works (navigation, buttons, the booking steps).
+ *
+ * Voice (brand guide): warm, direct and quietly confident. Write the way you'd welcome someone into
+ * the space. Sentence case.
+ */
+
+export type Placeholder = { text: string; tbd: true };
+/** A piece of site copy: approved text, or a placeholder awaiting Rise. */
+export type CopyText = string | Placeholder;
+
+export const tbd = (text: string): Placeholder => ({ text, tbd: true });
+
+export const isPlaceholder = (t: CopyText): t is Placeholder => typeof t !== 'string';
+
+/** Marks placeholder text wherever markup can't (attributes, <title>). The launch gate looks for it. */
+export const TBD_PREFIX = 'TBD: ';
+
+/** Copy as a plain string, for titles, meta tags and alt text. Placeholders keep a visible prefix. */
+export const plain = (t: CopyText): string => (isPlaceholder(t) ? `${TBD_PREFIX}${t.text}` : t);
+
+/** A contact detail: what the visitor reads, and where tapping it goes (empty until it's real). */
+export interface ContactPoint {
+  label: CopyText;
+  href: string;
+}
+
+export const site = {
+  /**
+   * The name customers see. Christi confirmed "Summit by Rise" with Cameron (email, 2026-11-16). The
+   * logo itself still reads "Summit by Rise Concepts", so its alt text (copy.logoAlt) keeps those words.
+   */
+  name: 'Summit by Rise',
+  /** Flip to true only when `npm run check:placeholders` passes. Until then every page is noindex. */
+  launched: false,
+  /** The brand guide's headline and supporting line. */
+  tagline: 'Make room for what’s next.',
+  supportingLine: 'Meet together. Work together. Rise together.',
+  /** Christi's room details (email "4312 web info requested", 2026-11-25). */
+  description:
+    'Rent the conference room at Summit by Rise in Oklahoma City. Seats 10, with casting to a large wall TV, dedicated Wi-Fi and a private refreshment room. $40 an hour, $140 a half day or $275 all day.',
+  /**
+   * Rise's main line, as riseconcepts.com/contact/ lists it (checked 2026-11-12; that page's "Call"
+   * button dials a different number, +1 405 833 4214, so this uses the one people read). The email is
+   * Summit's own inbox, which Cameron named for Summit (email, 2026-11-04; Aaron chose it 2026-11-30).
+   */
+  contact: {
+    phone: { label: '(405) 336-8868', href: 'tel:+14053368868' },
+    email: { label: 'summit@riseconcepts.com', href: 'mailto:summit@riseconcepts.com' },
+  } satisfies Record<string, ContactPoint>,
+  address: ['4312 N. Classen Blvd.', 'Oklahoma City, OK 73118'] as CopyText[],
+  /** A link to the address on a map. */
+  mapHref: 'https://www.google.com/maps/search/?api=1&query=4312+N.+Classen%2C+Oklahoma+City%2C+OK+73118',
+  /**
+   * The Google Calendar booking pages, one per length, on summit@riseconcepts.com (set up 2026-11-30).
+   * Each price row links to its own page. Payment is off on all three until Brett settles how the
+   * deposit is taken. An empty link brings back the "Online booking opens soon" panel, and the launch
+   * gate fails while that panel is on any page.
+   */
+  booking: {
+    hour: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ3_NJ9nUF7gGkn6_jMGlVttTw7ggrDr_3AcpHs5d3ZDLQvl8y7pveEc2kK1GsgXM3O-qWo9ryMb',
+    halfDay: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ3Py_VRbaguUh5boAazppgGDht_0lXCuob7P0FhrjpsScTW_1Gz0Sm4fT85qe2rFRilbuJAAVp3',
+    fullDay: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ3lG8f90aAxsKOqbR4kHXu3TiZD09ZUa_WZECT2OWKeyuvrElY7hfXVWM6D-pj0mey8sJotJm_u',
+  },
+} as const;
+
+/** True only for a secure web address: anything else (empty, `#`, `javascript:`, http) is not connected. */
+export const isBookingUrl = (url: string): boolean => {
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+/** Online booking is connected only when every length has a secure booking page. */
+export const bookingConnected = (): boolean => Object.values(site.booking).every(isBookingUrl);
+
+/** The one call to action. Its label stays the same everywhere it appears. */
+export const bookCta = { href: '/book/', label: 'Book the room' } as const;
+
+/** Primary navigation, in order. Each label is also the title of the page it opens, except Home, whose title is the brand line. */
+export const nav = [
+  { href: '/', label: 'Home' },
+  { href: '/room/', label: 'The room' },
+  { href: '/contact/', label: 'Contact' },
+] as const;
+
+/**
+ * What can be booked: a half day (morning or afternoon) or the full day, plus by the hour
+ * (hourlyRateCents). Prices are Christi's rates (email, 2026-11-25): $140 a half day, $275 all day,
+ * $40 an hour, no cleaning fee. The hours match the start times the Google booking pages offer
+ * (checked 2026-11-30: half day at 8:00 a.m. and 1:00 p.m., full day at 8:00 a.m. for 9 hours).
+ * `priceCents` is a whole number of cents (never a decimal), or null until the price is set.
+ */
+export interface Block {
+  id: 'morning' | 'afternoon' | 'full-day';
+  name: string;
+  hours: CopyText;
+  priceCents: number | null;
+  /** The booking page for this length. */
+  bookingUrl: string;
+  /** Where the block sits in the day, as fractions of the bookable day, for the day plan. */
+  from: number;
+  to: number;
+}
+
+export const blocks: Block[] = [
+  { id: 'morning', name: 'Morning', hours: '8:00 a.m. to 12:00 p.m.', priceCents: 14000, bookingUrl: site.booking.halfDay, from: 0, to: 0.5 },
+  { id: 'afternoon', name: 'Afternoon', hours: '1:00 p.m. to 5:00 p.m.', priceCents: 14000, bookingUrl: site.booking.halfDay, from: 0.5, to: 1 },
+  { id: 'full-day', name: 'Full day', hours: '8:00 a.m. to 5:00 p.m.', priceCents: 27500, bookingUrl: site.booking.fullDay, from: 0, to: 1 },
+];
+
+/** The hourly rate, in whole cents, for bookings shorter than a half day. */
+export const hourlyRateCents = 4000;
+
+/** The room's photos. `src` stays null until Rise supplies the picture; the alt text says what it shows. */
+export interface Photo {
+  id: string;
+  alt: CopyText;
+}
+
+export const photos: Photo[] = [
+  { id: 'table', alt: tbd('The conference room set for a meeting of 10, seen from the door') },
+  { id: 'screen', alt: tbd('The large wall TV at the end of the table') },
+  { id: 'refreshments', alt: tbd('The private refreshment room, with its beverage fridge, buffet and round table for two') },
+];
+
+export const copy = {
+  skipLink: 'Skip to content',
+  /** The logo's own words, as its alt text (header and footer). */
+  logoAlt: 'Summit by Rise Concepts',
+  menu: 'Menu',
+  photoToCome: 'Photo to come',
+  room: {
+    name: 'The executive conference room',
+    /** Shown above the home page headline: what the place is, in the brand's label style. */
+    label: 'Executive conference room',
+    /** From here to `features`: Christi's room details (email, 2026-11-25). */
+    intro:
+      'Our bright, modern conference room seats 10 and has everything your meeting needs. Cast straight to the large wall TV, stay connected on dedicated Wi-Fi, and step through to a private refreshment area that’s yours alone for the whole rental.',
+    capacity: 'Seats 10',
+    /** What's in the room. Each one must be true on the day a guest arrives. */
+    features: [
+      { name: 'Seating for 10', detail: 'A bright, modern room with space for your whole group.' },
+      { name: 'A large wall TV', detail: 'Cast straight to it from your laptop or phone.' },
+      { name: 'Dedicated Wi-Fi', detail: 'Stay connected for the whole meeting.' },
+      {
+        name: 'A private refreshment room',
+        detail: 'A beverage fridge, a buffet and a round table for two. You reach it only through the conference room, so it’s never shared during your rental.',
+      },
+    ] as { name: CopyText; detail: CopyText }[],
+    /** Christi asked for this note (email, 2026-11-25). Say it plainly, before anyone books. */
+    accessNote: 'Please note: the building is not ADA compliant.',
+  },
+  /** The brand guide's own story (page 4), word for word. Approved brand copy, not a placeholder. */
+  story: {
+    label: 'The story behind the name',
+    text: 'Summit is the gathering place before the peak. In our downstairs lounge, conversations get started. In the executive conference room, teams turn those conversations into plans for what comes next.',
+  },
+  /**
+   * The small numbered labels above section headings ("01 / The space"), after the brand guide's own
+   * section markers ("01 / LOGOS"). Decoration: hidden from screen readers, which get the heading.
+   */
+  eyebrows: {
+    home: ['The space', 'Your day', 'Booking', 'Visit'],
+    room: ['Inside', 'Your day', 'Included', 'Visit'],
+  },
+  home: {
+    roomTitle: 'The room',
+    roomLink: 'See the room',
+    blocksTitle: 'Book by the hour, the half day or the full day',
+    blocksLede: 'Pick the time you need. The price covers the room, the refreshment room and everything in them, with no cleaning fee.',
+    stepsTitle: 'How booking works',
+    /**
+     * A real sequence, so it is numbered. The bodies describe the booking flow the plan proposes
+     * (Phases 2 and 3), which isn't built yet, so they stay placeholders until each is true.
+     */
+    steps: [
+      { title: 'Pick a length and a time', body: 'Choose an hour, a half day or the full day, then pick an open time on our booking calendar.' },
+      { title: 'Tell us about your group', body: 'Add your name, company, phone number and how many people are coming.' },
+      { title: 'Get your confirmation', body: 'You’ll get an email with the details and a calendar invite, and a reminder the day before.' },
+      { title: 'Walk in', body: tbd('Arrive a few minutes early. We’ll have the room ready.') },
+    ] as { title: string; body: CopyText }[],
+    findTitle: 'Where to find us',
+    closingTitle: 'Make room for your next meeting',
+  },
+  roomPage: {
+    title: 'The room',
+    lede: 'A bright, modern room for up to 10, with everything your meeting needs.',
+    photosLabel: 'Photos of the room',
+    featuresTitle: 'What’s in the room',
+    dayTitle: 'How the day is split',
+    dayLede: 'Book one half of the day, both together, or by the hour.',
+    /** Under the day plan, wherever it shows prices. */
+    hourlyLabel: 'Or by the hour',
+    noCleaningFee: 'No cleaning fee.',
+    dayLabel: 'The bookable day',
+    includedTitle: 'Every booking includes',
+    included: [
+      'The conference room and the refreshment room to yourselves for your whole booking',
+      'The wall TV with casting, and dedicated Wi-Fi',
+      'No cleaning fee',
+    ] as CopyText[],
+    accessTitle: 'Getting here',
+    parking: tbd('Where to park'),
+    arrival: tbd('How to get in when you arrive'),
+  },
+  book: {
+    title: 'Book the room',
+    lede: 'Choose a morning, an afternoon, the full day, or book by the hour.',
+    /** Shown only if a booking link is missing (site.booking). */
+    soonTitle: 'Online booking opens soon',
+    soonBody: 'Until then, call or email us and we’ll book the room for you.',
+    /** The Book button on each price row. */
+    rowLabel: 'Book',
+    /** Its accessible name, so every Book button says what it books. */
+    rowName: (what: string) => `Book ${what}`,
+    hourlyName: 'by the hour',
+    /** Under the price list once online booking is connected. */
+    howTitle: 'Picking a time',
+    howBody: 'Each Book button opens our booking calendar for that length. Choose an open time, tell us about your group, and you’ll get a confirmation email with a calendar invite.',
+    questions: 'Questions first? Call or email us.',
+    priceToCome: 'Price to come',
+    policyTitle: 'Before you book',
+    /**
+     * Christi's draft deposit and cancellation policy (email, 2026-11-16). Still placeholders: she is
+     * setting the processing fee, and whether a deposit can be refunded depends on the final rate.
+     * The first line says the deposit is invoiced, because the booking pages take no payment yet
+     * (2026-11-30); it changes if Brett has payment taken online.
+     */
+    policy: [
+      tbd('Booking online holds the room. We’ll email you an invoice for the 10% deposit, then the remaining balance after your booking is confirmed.'),
+      tbd('Cancel 14 or more days before your booking and your deposit is refunded, minus a processing fee.'),
+      tbd('Cancel 7 to 13 days before and your deposit becomes a credit toward a booking within 6 months.'),
+      tbd('Cancel less than 7 days before, or miss the booking, and the deposit can’t be refunded.'),
+      'Please note: the building is not ADA compliant.',
+    ] as CopyText[],
+    termsLink: 'Read the rental terms',
+  },
+  contact: {
+    title: 'Contact',
+    lede: 'Questions about the room or a booking? We’re happy to help.',
+    phoneLabel: 'Phone',
+    emailLabel: 'Email',
+    addressLabel: 'Address',
+    mapLink: 'Open in maps',
+    hoursLabel: 'When you can book',
+    /** The Google booking pages' availability (set up 2026-11-30). */
+    hours: 'Monday to Friday, 8:00 a.m. to 5:00 p.m.',
+  },
+  legal: {
+    terms: {
+      title: 'Rental terms',
+      lede: 'The agreement you accept when you book the room.',
+      sections: [
+        // The next four are Christi's draft policy (email, 2026-11-16), placeholders until it is final.
+        {
+          title: 'Booking and payment',
+          body: tbd(
+            'Booking online holds your space. A 10% deposit is due to reserve it, and we email you an invoice for it after you book. The remaining balance will be invoiced after your reservation is confirmed.',
+          ),
+        },
+        {
+          title: 'Cancellations and refunds',
+          body: tbd(
+            'If you cancel 14 or more days before your booking, your deposit is fully refunded, minus a non-refundable processing fee. If you cancel 7 to 13 days before, your deposit is applied as a credit toward a future booking within 6 months. If you cancel less than 7 days before, or don’t show, your deposit is non-refundable. Approved refunds are issued to the original payment method within 5 to 10 business days.',
+          ),
+        },
+        { title: 'Rescheduling', body: tbd('You may reschedule once at no charge with at least 7 days’ notice, subject to availability.') },
+        { title: 'If we cancel', body: tbd('If Summit by Rise needs to cancel your booking for any reason, you’ll receive a full refund of all payments.') },
+        { title: 'Using the room', body: tbd('House rules: arrival and leaving times, food and drink, guests and noise.') },
+        { title: 'Damage and liability', body: tbd('Who is responsible for damage, loss and injury.') },
+        { title: 'Changes to these terms', body: tbd('How and when these terms can change.') },
+      ] as { title: string; body: CopyText }[],
+    },
+    privacy: {
+      title: 'Privacy policy',
+      lede: 'What we collect when you book, and what we do with it.',
+      body: tbd('The privacy policy, from Rise Concepts.'),
+    },
+  },
+  notFound: {
+    title: 'That page doesn’t exist',
+    lede: 'The link may be old, or the address may have a typo.',
+    home: 'Go to the home page',
+  },
+  social: {
+    /** The share image shows the logo and the brand's headline. */
+    imageAlt: 'The Summit by Rise Concepts logo with the line “Make room for what’s next.”',
+  },
+  footer: {
+    rights: 'Rise Concepts',
+  },
+};
+
+export const legalLinks = [
+  { href: '/terms/', label: copy.legal.terms.title },
+  { href: '/privacy/', label: copy.legal.privacy.title },
+] as const;
+
+/** Every page on the site, in order. The sitemap and the browser tests both use this list. */
+export const sitePages: string[] = [...nav.map((n) => n.href), bookCta.href, ...legalLinks.map((l) => l.href)];

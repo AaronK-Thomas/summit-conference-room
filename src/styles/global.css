@@ -1,0 +1,382 @@
+/*
+ * Summit by Rise Concepts — design tokens and base styles.
+ * Brand: the Summit brand guide (November 2026). Navy anchors the identity, Rise Blue adds depth,
+ * Sky Blue gives layouts room to breathe, and the greens bring warmth.
+ * Palette roles: white is the default canvas; Navy is the ink, the buttons and the dark bands;
+ * Sky Blue is the light band; Sage is a small accent (the short rule above a headline, as on the
+ * guide's cover). Pine Green is held back; nothing on the site needs it yet.
+ * Surfaces: `.surface-navy` and `.surface-sky` swap the role tokens for everything inside them, so
+ * components only use --paper / --ink / --ink-soft / --mist / --rule / --accent / --focus.
+ * Type (guide, page 4): Julius Sans One for the large display headlines only (h1, and an h2 marked
+ * `.display`); Barlow Condensed for section headings (as the guide's own page titles, "THE LOGO
+ * SYSTEM"), labels, buttons and navigation; Barlow for everything people read.
+ *
+ * Contrast, measured: Navy on white 11.9:1, on Sky 9.5:1, on Sage 5.7:1. Rise Blue on white 5.3:1
+ * (fine for small text), on Sky 4.3:1 (large text only, so --ink-soft on Sky is Navy-based instead).
+ * On Navy: white 11.9:1, Sky 9.5:1, Sage 5.7:1.
+ */
+
+:root {
+  /* Brand colours. Components use the role tokens below, except where a thing is always that
+     colour whatever it sits on. */
+  --navy: #0e3a5a;
+  --rise: #46708c;
+  --sky: #dce8ef;
+  --sage: #a8b8a1;
+  --pine: #2f5142;
+  --white: #ffffff;
+
+  /* Role tokens, for the default white surface. */
+  --paper: var(--white);
+  --mist: #f1f6f9; /* a whisper of Sky, for hover */
+  --rule: #c9d7e0;
+  --ink: var(--navy);
+  --ink-soft: var(--rise); /* 5.3:1 on white */
+  --ink-hover: #164b72;
+  --accent: var(--sage);
+  --focus: var(--rise);
+  --on-button: var(--white);
+
+  --body: 'Barlow', 'Barlow Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --label: 'Barlow Condensed', 'Barlow Condensed Fallback', ui-sans-serif, system-ui, sans-serif;
+  --display: 'Julius Sans One', 'Julius Sans One Fallback', ui-sans-serif, system-ui, sans-serif;
+
+  /* Modular scale, ratio 1.25 from an 18px body (Barlow runs small). */
+  --step--1: 0.9375rem;
+  --step-0: 1.125rem;
+  --step-1: 1.375rem;
+  --step-2: 1.75rem;
+  --step-3: clamp(1.875rem, 1.45rem + 1.8vw, 2.75rem);
+  --step-4: clamp(2.25rem, 1.4rem + 3.8vw, 4.25rem);
+
+  --gutter: clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
+  --max: 72rem;
+  --measure: 62ch;
+  --header-h: 4.5rem;
+  --radius: 0.25rem; /* the logo is all sharp facets: corners stay nearly square */
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Navy behind the page, so overscroll at the bottom matches the footer. */
+html {
+  background: var(--navy);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 1rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: var(--step-0);
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overflow-x: clip;
+}
+
+/* Julius Sans One has one weight and wide capitals: big, short, never bold, never crowded. */
+h1,
+.display {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--step-4);
+}
+
+/* Section headings: bold condensed capitals, set tight, like the guide's page titles. */
+h2 {
+  margin: 0;
+  font-family: var(--label);
+  font-weight: 600;
+  font-size: clamp(2rem, 1.5rem + 2.2vw, 3.25rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+h2.display {
+  font-size: var(--step-3);
+}
+
+h3 {
+  margin: 0;
+  font-family: var(--body);
+  font-size: var(--step-1);
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+p,
+li,
+dd {
+  text-wrap: pretty;
+}
+
+p {
+  margin: 0;
+  max-width: var(--measure);
+}
+
+strong {
+  font-weight: 600;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+::selection {
+  background: var(--sky);
+  color: var(--navy);
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--max);
+  margin-inline: auto;
+  padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+}
+
+.lede {
+  font-size: var(--step-1);
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+/* The brand's all-caps label: Barlow Condensed, tracked out, as in "BY RISE CONCEPTS". Used
+   sparingly: the home page's place name and the names of the day's blocks. */
+.label {
+  font-family: var(--label);
+  font-weight: 600;
+  font-size: var(--step--1);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* The section marker above a heading, "01 / The space" (Eyebrow.astro), in the guide's style. */
+.eyebrow {
+  margin: 0;
+  font-family: var(--label);
+  font-weight: 600;
+  font-size: var(--step--1);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* A tile: a soft panel that holds one thing (a feature, a step). */
+.tile {
+  padding: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  background: var(--mist);
+  border-top: 3px solid var(--ink);
+}
+
+.surface-sky .tile {
+  background: var(--white);
+}
+
+/* The short Sage rule above a headline, as on the brand guide's cover. */
+.peak-rule {
+  display: block;
+  width: 3.5rem;
+  height: 0.25rem;
+  background: var(--accent);
+}
+
+@media (forced-colors: active) {
+  .peak-rule {
+    background: CanvasText;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Buttons are links here: every call to action navigates. Navy with white text (guide, page 3). */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.75rem 1.5rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  font-family: var(--label);
+  font-weight: 600;
+  font-size: var(--step-0);
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.button--primary {
+  background: var(--ink);
+  color: var(--on-button);
+}
+
+.button--primary:hover {
+  background: var(--ink-hover);
+  border-color: var(--ink-hover);
+}
+
+.button--secondary {
+  background: transparent;
+  color: var(--ink);
+}
+
+.button--secondary:hover {
+  background: var(--mist);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* A Navy band: white ink, Sky as the soft ink, a white button with Navy text. */
+.surface-navy {
+  --paper: var(--navy);
+  --mist: #164b72;
+  --rule: rgb(255 255 255 / 0.18);
+  --ink: var(--white);
+  --ink-soft: var(--sky); /* 9.5:1 on Navy */
+  --ink-hover: var(--sky);
+  --accent: var(--sage);
+  --focus: var(--sky);
+  --on-button: var(--navy);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* A Sky band: Navy ink. Rise Blue is too light on Sky for small text, so the soft ink is a Navy tint. */
+.surface-sky {
+  --paper: var(--sky);
+  --mist: #cddde7;
+  --rule: #b7cbd8;
+  --ink: var(--navy);
+  --ink-soft: #2b5674; /* 6.3:1 on Sky */
+  --focus: var(--navy);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.section {
+  padding-block: clamp(3rem, 2rem + 4vw, 6rem);
+}
+
+.section + .section:not([class*='surface-']) {
+  border-top: 1px solid var(--rule);
+}
+
+.section__head {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: clamp(1.75rem, 1.25rem + 2vw, 3rem);
+}
+
+/* A list with no bullets or indent (nav, footer, contact). */
+.bare-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A list of points, each with a small Sage facet: a triangle, after the logo's shapes. */
+.facets {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facets > li {
+  position: relative;
+  padding-left: 1.6em;
+}
+
+.facets > li::before {
+  content: '';
+  position: absolute;
+  left: 0.1em;
+  top: 0.45em;
+  width: 0.8em;
+  height: 0.7em;
+  background: var(--ink);
+  clip-path: polygon(0 100%, 55% 0, 100% 100%);
+}
+
+@media (forced-colors: active) {
+  .facets > li::before {
+    background: CanvasText;
+  }
+}
+
+/* Two columns from tablet up: a heading column and a content column. */
+.split {
+  display: grid;
+  gap: 2rem 4rem;
+}
+
+@media (width >= 56rem) {
+  .split {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+}

@@ -1,0 +1,76 @@
+---
+/** Phone, email and address as a description list: used on the contact and booking pages. */
+import Copy from './Copy.astro';
+import { copy, site } from '../content/site';
+
+interface Props {
+  /** Show the address too (the contact page); the booking page needs only phone and email. */
+  withAddress?: boolean;
+}
+
+const { withAddress = false } = Astro.props;
+const { phone, email } = site.contact;
+const t = copy.contact;
+---
+
+<dl class="contact-list">
+  <div>
+    <dt>{t.phoneLabel}</dt>
+    <dd><Copy value={phone.label} href={phone.href} /></dd>
+  </div>
+  <div>
+    <dt>{t.emailLabel}</dt>
+    <dd><Copy value={email.label} href={email.href} /></dd>
+  </div>
+  {
+    withAddress && (
+      <div>
+        <dt>{t.addressLabel}</dt>
+        <dd>
+          <address>
+            {site.address.map((line) => (
+              <span>
+                <Copy value={line} />
+              </span>
+            ))}
+          </address>
+          {site.mapHref && <a href={site.mapHref}>{t.mapLink}</a>}
+        </dd>
+      </div>
+    )
+  }
+</dl>
+
+<style>
+  .contact-list {
+    display: grid;
+    margin: 0;
+    border-top: 2px solid var(--ink);
+  }
+
+  .contact-list > div {
+    display: grid;
+    gap: 0.125rem;
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  dt {
+    font-family: var(--label);
+    font-weight: 600;
+    font-size: var(--step--1);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--step-1);
+  }
+
+  address {
+    display: grid;
+    font-style: normal;
+  }
+</style>
