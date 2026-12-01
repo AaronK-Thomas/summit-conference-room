@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { blocks, bookCta, nav, photos, site, sitePages as pages } from '../../src/content/site';
+import { blocks, bookCta, hourlyOptions, nav, photos, site, sitePages as pages } from '../../src/content/site';
 
 /**
  * How far the furthest element sticks out past the right edge of the viewport, in px. Measures
@@ -140,7 +140,9 @@ test('each length on the booking page links to its own booking calendar', async 
   for (const block of blocks) {
     await expect(page.getByRole('link', { name: `Book the ${block.name.toLowerCase()}`, exact: true })).toHaveAttribute('href', block.bookingUrl);
   }
-  await expect(page.getByRole('link', { name: 'Book by the hour', exact: true })).toHaveAttribute('href', site.booking.hour);
+  for (const o of hourlyOptions) {
+    await expect(page.getByRole('link', { name: `Book ${o.label}`, exact: true })).toHaveAttribute('href', o.bookingUrl);
+  }
   await expect(page.getByRole('main').getByText('Phone', { exact: true })).toBeVisible();
 });
 

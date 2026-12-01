@@ -7,7 +7,7 @@
 import Copy from './Copy.astro';
 import Price from './Price.astro';
 import { formatMoney } from '../lib/money';
-import { blocks, copy, hourlyRateCents, isBookingUrl, site } from '../content/site';
+import { blocks, copy, hourlyOptions, hourlyRateCents, isBookingUrl } from '../content/site';
 
 interface Props {
   /** The list's accessible name. */
@@ -53,13 +53,19 @@ const t = copy.book;
     <p class="day__hourly" data-reveal>
       <span class="label">{copy.roomPage.hourlyLabel}</span> <span class="day__hourly-price">{formatMoney(hourlyRateCents)}</span> an hour.{' '}
       {copy.roomPage.noCleaningFee}
-      {bookable && isBookingUrl(site.booking.hour) && (
-        <>
+      {bookable && hourlyOptions.every((o) => isBookingUrl(o.bookingUrl)) && (
+        <span class="day__hourly-book">
           {' '}
-          <a class="day__hourly-book" href={site.booking.hour} aria-label={t.rowName(t.hourlyName)}>
-            {t.rowLabel} {t.hourlyName}
-          </a>
-        </>
+          {t.rowLabel}{' '}
+          {hourlyOptions.map((o, i) => (
+            <>
+              {i > 0 && <span aria-hidden="true"> · </span>}
+              <a href={o.bookingUrl} aria-label={t.rowName(o.label)}>
+                {o.label}
+              </a>
+            </>
+          ))}
+        </span>
       )}
     </p>
   )

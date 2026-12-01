@@ -57,7 +57,7 @@ test('the site is not marked launched while booking is unconnected', () => {
 
 test('every bookable length links to its own secure booking page', () => {
   for (const b of blocks) assert.ok(isBookingUrl(b.bookingUrl), b.id);
-  assert.ok(isBookingUrl(site.booking.hour), 'hour');
+  for (const [k, url] of Object.entries(site.booking)) assert.ok(isBookingUrl(url), k);
   assert.equal(blocks.find((b) => b.id === 'full-day')!.bookingUrl, site.booking.fullDay);
 });
 

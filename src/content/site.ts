@@ -71,6 +71,10 @@ export const site = {
    */
   booking: {
     hour: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ3_NJ9nUF7gGkn6_jMGlVttTw7ggrDr_3AcpHs5d3ZDLQvl8y7pveEc2kK1GsgXM3O-qWo9ryMb',
+    // 2 and 3 hours (2026-12-01): Google lays these slots end to end from 8:00, so 2 hours starts at
+    // 8, 10, 12 or 2, and 3 hours at 8, 11 or 2.
+    twoHours: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ3oV2LVCEKy1mX8DAHBsrsL4ygBUr9nqLbPomeX3eavbPKLSp1x0Ia5jl_4mWw9bjprVP1wTXBy',
+    threeHours: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ00DfGKFwL7fe9dJb1zZk8sIhljZvi-m_o7iNV3AEuCTmdmPa9JLvaDXhnnJikhAtcQ9UIkWvI1',
     halfDay: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ3Py_VRbaguUh5boAazppgGDht_0lXCuob7P0FhrjpsScTW_1Gz0Sm4fT85qe2rFRilbuJAAVp3',
     fullDay: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ3lG8f90aAxsKOqbR4kHXu3TiZD09ZUa_WZECT2OWKeyuvrElY7hfXVWM6D-pj0mey8sJotJm_u',
   },
@@ -125,6 +129,13 @@ export const blocks: Block[] = [
 
 /** The hourly rate, in whole cents, for bookings shorter than a half day. */
 export const hourlyRateCents = 4000;
+
+/** The hourly lengths, each with its own Google booking page. */
+export const hourlyOptions = [
+  { hours: 1, label: '1 hour', bookingUrl: site.booking.hour },
+  { hours: 2, label: '2 hours', bookingUrl: site.booking.twoHours },
+  { hours: 3, label: '3 hours', bookingUrl: site.booking.threeHours },
+] as const;
 
 /**
  * The room's photos, from Rise ("Rise Office Photos - Edited" 1, 3, 4, 6, 8, 10 and 12, 2026-11-30; the
@@ -200,7 +211,11 @@ export const copy = {
     steps: [
       { title: 'Pick a length and a time', body: 'Choose an hour, a half day or the full day, then pick an open time on our booking calendar.' },
       { title: 'Tell us about your group', body: 'Add your name, company, phone number and how many people are coming.' },
-      { title: 'Get your confirmation', body: 'You’ll get an email with the details and a calendar invite, and a reminder the day before.' },
+      // The deposit line follows Christi's draft policy (copy.book.policy), so it stays a placeholder with it.
+      {
+        title: 'Get your confirmation',
+        body: tbd('You’ll get an email with the details and a calendar invite, then an invoice for the 10% deposit. We’ll send a reminder the day before.'),
+      },
       { title: 'Walk in', body: tbd('Arrive a few minutes early. We’ll have the room ready.') },
     ] as { title: string; body: CopyText }[],
     findTitle: 'Where to find us',
@@ -238,7 +253,6 @@ export const copy = {
     rowLabel: 'Book',
     /** Its accessible name, so every Book button says what it books. */
     rowName: (what: string) => `Book ${what}`,
-    hourlyName: 'by the hour',
     /** Under the price list once online booking is connected. */
     howTitle: 'Picking a time',
     howBody: 'Each Book button opens our booking calendar for that length. Choose an open time, tell us about your group, and you’ll get a confirmation email with a calendar invite.',
