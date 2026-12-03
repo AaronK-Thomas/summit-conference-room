@@ -1,0 +1,268 @@
+---
+/**
+ * The Pay step on the Book page: a short form that sends the renter to iPOSpays' payment page.
+ *
+ * It works without a script: the form posts straight to the endpoint, which answers with a redirect to
+ * the payment page (or back here with ?pay=check or ?pay=error). With the script, the same post goes
+ * as JSON, field errors show beside their fields, and the renter is sent on only to an https
+ * ipospays.com address.
+ */
+import Copy from './Copy.astro';
+import { formatMoney } from '../lib/money';
+import { depositCents, packages, payCopy, payments } from '../content/payments';
+
+const t = payCopy;
+const f = t.fields;
+---
+
+<div class="pay surface-sky" id="pay" data-reveal>
+  <h2>{t.title}</h2>
+  <p><Copy value={t.lede} /></p>
+  <p class="pay__note">{t.secure} {t.statement}</p>
+
+  <form class="pay__form" method="post" action={`${payments.endpoint}/checkout`} data-pay-form novalidate>
+    <p class="pay__alert" role="alert" data-pay-alert hidden></p>
+
+    <div class="field field--wide">
+      <label for="pay-package">{f.package}</label>
+      <select id="pay-package" name="package" required aria-describedby="pay-package-err">
+        <option value="">{f.choose}</option>
+        {
+          packages
+            .filter((p) => p.priceCents !== null)
+            .map((p) => (
+              <option value={p.id} data-due={formatMoney(depositCents(p.priceCents as number))}>
+                {`${p.label} (${formatMoney(p.priceCents as number)})`}
+              </option>
+            ))
+        }
+      </select>
+      <span class="field__error" id="pay-package-err" data-error-for="package"></span>
+    </div>
+
+    <div class="field">
+      <label for="pay-date">{f.bookingDate}</label>
+      <input id="pay-date" name="bookingDate" type="date" required aria-describedby="pay-date-err" />
+      <span class="field__error" id="pay-date-err" data-error-for="bookingDate"></span>
+    </div>
+
+    <div class="field">
+      <label for="pay-name">{f.name}</label>
+      <input id="pay-name" name="name" type="text" autocomplete="name" required maxlength="80" aria-describedby="pay-name-err" />
+      <span class="field__error" id="pay-name-err" data-error-for="name"></span>
+    </div>
+
+    <div class="field">
+      <label for="pay-email">{f.email}</label>
+      <input id="pay-email" name="email" type="email" autocomplete="email" spellcheck="false" required maxlength="120" aria-describedby="pay-email-err" />
+      <span class="field__error" id="pay-email-err" data-error-for="email"></span>
+    </div>
+
+    <div class="field">
+      <label for="pay-phone">{f.phone}</label>
+      <input id="pay-phone" name="phone" type="tel" autocomplete="tel-national" required maxlength="20" aria-describedby="pay-phone-err" />
+      <span class="field__error" id="pay-phone-err" data-error-for="phone"></span>
+    </div>
+
+    <div class="field">
+      <label for="pay-street">{f.street}</label>
+      <input id="pay-street" name="street" type="text" autocomplete="billing address-line1" required maxlength="100" aria-describedby="pay-street-hint pay-street-err" />
+      <span class="field__hint" id="pay-street-hint">{f.streetHint}</span>
+      <span class="field__error" id="pay-street-err" data-error-for="street"></span>
+    </div>
+
+    <div class="field">
+      <label for="pay-zip">{f.zip}</label>
+      <input id="pay-zip" name="zip" type="text" inputmode="numeric" autocomplete="billing postal-code" required maxlength="10" aria-describedby="pay-zip-err" />
+      <span class="field__error" id="pay-zip-err" data-error-for="zip"></span>
+    </div>
+
+    <div class="pay__submit field--wide">
+      <p class="pay__due" aria-live="polite" data-pay-due hidden>{t.dueNow} <strong data-pay-due-amount></strong></p>
+      <button class="button button--primary" type="submit" data-pay-submit>{t.submit}</button>
+    </div>
+  </form>
+</div>
+
+<script define:vars={{ endpoint: payments.endpoint, copy: { error: t.error, check: t.check, working: t.working, submit: t.submit } }}>
+  const form = document.querySelector('[data-pay-form]');
+  const alertBox = form.querySelector('[data-pay-alert]');
+  const submit = form.querySelector('[data-pay-submit]');
+  const due = form.querySelector('[data-pay-due]');
+  const dueAmount = form.querySelector('[data-pay-due-amount]');
+  const packageSelect = form.elements.namedItem('package');
+  const dateInput = form.elements.namedItem('bookingDate');
+
+  // Today in Oklahoma City, so the date picker starts there.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+  dateInput.min = today;
+
+  const showAlert = (text) => {
+    alertBox.textContent = text;
+    alertBox.hidden = !text;
+  };
+  const clearErrors = () => {
+    for (const el of form.querySelectorAll('[data-error-for]')) el.textContent = '';
+    for (const el of form.querySelectorAll('[aria-invalid]')) el.removeAttribute('aria-invalid');
+  };
+  const showErrors = (fields) => {
+    let first = null;
+    for (const [name, message] of Object.entries(fields)) {
+      const input = form.elements.namedItem(name);
+      const slot = form.querySelector(`[data-error-for="${name}"]`);
+      if (!input || !slot) continue;
+      input.setAttribute('aria-invalid', 'true');
+      slot.textContent = String(message);
+      first ??= input;
+    }
+    showAlert(copy.check);
+    first?.focus();
+  };
+  // Only ever send the renter to an https page on ipospays.com.
+  const isPaymentPage = (url) => {
+    try {
+      const u = new URL(url);
+      return u.protocol === 'https:' && (u.hostname === 'ipospays.com' || u.hostname.endsWith('.ipospays.com'));
+    } catch {
+      return false;
+    }
+  };
+
+  const updateDue = () => {
+    const option = packageSelect.selectedOptions[0];
+    const amount = option?.dataset.due;
+    due.hidden = !amount;
+    dueAmount.textContent = amount ?? '';
+  };
+  packageSelect.addEventListener('change', updateDue);
+  updateDue();
+
+  // Back from a plain (script-less) post that the endpoint sent back here.
+  const flag = new URLSearchParams(location.search).get('pay');
+  if (flag === 'check') showAlert(copy.check);
+  if (flag === 'error') showAlert(copy.error);
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clearErrors();
+    showAlert('');
+    submit.disabled = true;
+    submit.textContent = copy.working;
+    try {
+      const res = await fetch(`${endpoint}/checkout`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && isPaymentPage(body.url)) {
+        location.assign(body.url);
+        return;
+      }
+      if (res.status === 422 && body.fields) showErrors(body.fields);
+      else showAlert(copy.error);
+    } catch {
+      showAlert(copy.error);
+    }
+    submit.disabled = false;
+    submit.textContent = copy.submit;
+  });
+</script>
+
+<style>
+  .pay {
+    display: grid;
+    gap: 1rem;
+    margin-top: 2.5rem;
+    padding: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    border-left: 0.375rem solid var(--sage);
+    scroll-margin-top: calc(var(--header-h) + 1rem);
+  }
+
+  .pay h2 {
+    font-size: var(--step-2);
+  }
+
+  .pay__note {
+    color: var(--ink-soft);
+  }
+
+  .pay__form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1.25rem 1.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .pay__alert,
+  .field--wide {
+    grid-column: 1 / -1;
+  }
+
+  .pay__alert {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    background: var(--white);
+    border-left: 0.25rem solid var(--navy);
+    font-weight: 600;
+  }
+
+  .field {
+    display: grid;
+    min-width: 0;
+    gap: 0.375rem;
+    align-content: start;
+  }
+
+  .field label {
+    font-weight: 600;
+  }
+
+  .field input,
+  .field select {
+    width: 100%;
+    min-width: 0;
+    min-height: 3rem;
+    padding: 0.625rem 0.75rem;
+    border: 2px solid var(--ink-soft);
+    border-radius: var(--radius);
+    background: var(--white);
+    color: var(--navy);
+    font: inherit;
+  }
+
+  .field [aria-invalid='true'] {
+    border-color: var(--navy);
+    border-width: 3px;
+  }
+
+  .field__hint {
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+  }
+
+  .field__error {
+    font-size: var(--step--1);
+    font-weight: 600;
+  }
+
+  .field__error:empty {
+    display: none;
+  }
+
+  .pay__submit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+  }
+
+  .pay__due {
+    margin: 0;
+  }
+
+  .pay__submit .button[disabled] {
+    opacity: 0.7;
+    cursor: progress;
+  }
+</style>

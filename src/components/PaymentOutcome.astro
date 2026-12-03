@@ -1,0 +1,47 @@
+---
+/**
+ * The page a renter lands on after the card page when the payment did not go through (failed or
+ * cancelled). Nothing here is checked with iPOSpays: both say nothing was charged, which is true for
+ * either. The reference, when the address carries one, is shown so a call to Rise can find it.
+ */
+import Base from '../layouts/Base.astro';
+import ContactList from './ContactList.astro';
+import PageHead from './PageHead.astro';
+import { payCopy, REF_PATTERN } from '../content/payments';
+
+interface Props {
+  title: string;
+  body: string;
+}
+const { title, body } = Astro.props;
+const r = payCopy.result;
+---
+
+<Base title={title} description={body} noindex>
+  <PageHead title={title} lede={body} />
+  <section class="section">
+    <div class="wrap outcome">
+      <p class="outcome__ref" data-ref-line hidden>{r.reference}: <strong data-ref></strong></p>
+      <div class="actions">
+        <a class="button button--primary" href="/book/#pay">{r.tryAgain}</a>
+      </div>
+      <ContactList />
+    </div>
+  </section>
+</Base>
+
+<script define:vars={{ pattern: REF_PATTERN.source }}>
+  // iPOSpays adds its own "?..." to our address, so the reference is found by its shape, not by position.
+  const ref = (location.search.match(new RegExp(pattern)) || [])[0];
+  if (ref) {
+    document.querySelector('[data-ref]').textContent = ref;
+    document.querySelector('[data-ref-line]').hidden = false;
+  }
+</script>
+
+<style>
+  .outcome {
+    display: grid;
+    gap: 1.5rem;
+  }
+</style>

@@ -1,0 +1,105 @@
+---
+/**
+ * Where iPOSpays sends a renter after paying. What the address says (iPOSpays adds responseCode and
+ * more to it) can be typed by anyone, so this page never believes it: it asks the endpoint, which asks
+ * iPOSpays (queryPaymentStatus), and shows only that answer.
+ */
+import Base from '../../layouts/Base.astro';
+import ContactList from '../../components/ContactList.astro';
+import PageHead from '../../components/PageHead.astro';
+import { payCopy, payments, REF_PATTERN } from '../../content/payments';
+
+const r = payCopy.result;
+---
+
+<Base title={r.paidTitle} description={r.checking} noindex>
+  <PageHead title={r.checking} />
+  <section class="section">
+    <div class="wrap result">
+      <p class="lede" data-result-body aria-live="polite"></p>
+      <noscript><p class="lede">{r.noScript}</p></noscript>
+      <dl class="result__facts" data-result-facts hidden>
+        <div data-fact="amount" hidden><dt>{r.amount}</dt><dd></dd></div>
+        <div data-fact="card" hidden><dt>{r.card}</dt><dd></dd></div>
+        <div data-fact="reference" hidden><dt>{r.reference}</dt><dd></dd></div>
+      </dl>
+      <div class="actions" data-try-again hidden>
+        <a class="button button--primary" href="/book/#pay">{r.tryAgain}</a>
+      </div>
+      <ContactList />
+    </div>
+  </section>
+</Base>
+
+<script define:vars={{ endpoint: payments.endpoint, pattern: REF_PATTERN.source, r }}>
+  const title = document.querySelector('main h1');
+  const body = document.querySelector('[data-result-body]');
+  const facts = document.querySelector('[data-result-facts]');
+  const fact = (name, value) => {
+    if (!value) return;
+    const row = facts.querySelector(`[data-fact="${name}"]`);
+    row.querySelector('dd').textContent = value;
+    row.hidden = false;
+    facts.hidden = false;
+  };
+  const show = (heading, text, retry = false) => {
+    title.textContent = heading;
+    document.title = `${heading} · Summit by Rise`;
+    body.textContent = text;
+    document.querySelector('[data-try-again]').hidden = !retry;
+  };
+
+  // iPOSpays adds its own "?..." to our address, so the reference is found by its shape, not by position.
+  const ref = (location.search.match(new RegExp(pattern)) || [])[0];
+  const money = (cents) =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+
+  async function check() {
+    if (!ref) return show(r.unknownTitle, r.noRef);
+    fact('reference', ref);
+    try {
+      const res = await fetch(`${endpoint}/status?ref=${encodeURIComponent(ref)}`);
+      const s = await res.json();
+      if (!res.ok) throw new Error(String(res.status));
+      if (s.status === 'paid') {
+        show(r.paidTitle, r.paidBody);
+        if (Number.isInteger(s.amountCents)) fact('amount', money(s.amountCents));
+        if (s.last4) fact('card', `${s.cardBrand ?? 'Card'} ending in ${s.last4}`);
+      } else if (s.status === 'declined') show(r.declinedTitle, r.declinedBody, true);
+      else if (s.status === 'cancelled') show(r.cancelledTitle, r.cancelledBody, true);
+      else if (s.status === 'pending') show(r.pendingTitle, r.pendingBody);
+      else show(r.unknownTitle, r.unknownBody);
+    } catch {
+      show(r.unknownTitle, r.unknownBody);
+    }
+  }
+  check();
+</script>
+
+<style>
+  .result {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .result__facts {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+  }
+
+  .result__facts div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+  }
+
+  .result__facts dt {
+    min-width: 7rem;
+    font-weight: 600;
+  }
+
+  .result__facts dd {
+    margin: 0;
+  }
+</style>

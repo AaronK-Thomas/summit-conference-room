@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { blocks, bookCta, bookingConnected, isBookingUrl, isPlaceholder, nav, photos, plain, site, sitePages, tbd, TBD_PREFIX } from '../../src/content/site.ts';
 import { formatMoney } from '../../src/lib/money.ts';
+import { paymentPages } from '../../src/content/payments.ts';
 
 test('money: whole cents become dollars only when shown', () => {
   assert.equal(formatMoney(15000), '$150');
@@ -64,11 +65,12 @@ test('every bookable length links to its own secure booking page', () => {
 test('every page file is in the page list, so the browser tests and sitemap cover it', async () => {
   const dir = new URL('../../src/pages/', import.meta.url);
   const files = (await readdir(dir, { recursive: true })).filter((f) => f.endsWith('.astro')).sort();
-  // 404 is tested on its own (it is never indexed); everything else must be listed.
+  // 404 and the payment pages are tested on their own (they are never indexed); everything else must be listed.
   const routes = files
     .filter((f) => f !== '404.astro')
     .map((f) => '/' + f.replace(/\.astro$/, '').replace(/(^|\/)index$/, '') + '/')
-    .map((r) => r.replace(/\/+/g, '/'));
+    .map((r) => r.replace(/\/+/g, '/'))
+    .filter((r) => !paymentPages.includes(r));
   for (const route of routes) assert.ok(sitePages.includes(route), `${route} is missing from sitePages in src/content/site.ts`);
   assert.equal(routes.length, sitePages.length, 'sitePages lists a page that has no file');
 });

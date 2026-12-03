@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { blocks, bookCta, hourlyOptions, nav, photos, site, sitePages as pages } from '../../src/content/site';
+import { payments, paymentPages } from '../../src/content/payments';
 
 /**
  * How far the furthest element sticks out past the right edge of the viewport, in px. Measures
@@ -143,7 +144,7 @@ test('each length on the booking page links to its own booking calendar', async 
   for (const o of hourlyOptions) {
     await expect(page.getByRole('link', { name: `Book ${o.label}`, exact: true })).toHaveAttribute('href', o.bookingUrl);
   }
-  await expect(page.getByRole('main').getByText('Phone', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('term').filter({ hasText: /^Phone$/ })).toBeVisible();
 });
 
 test('the home and room pages show prices without Book buttons, which live on the booking page', async ({ page }) => {
@@ -435,4 +436,112 @@ test.describe('motion without JavaScript', () => {
     await page.waitForTimeout(1500); // longer than any arrival animation
     expect(await revealState(page)).toMatchObject({ hidden: 0, squashedBars: 0 });
   });
+});
+
+// ── Paying online (src/content/payments.ts, payments/) ─────────────────────────────────────────────
+// The endpoint at pay.summit4312.com is stood in for with page.route: these tests never reach iPOSpays.
+test.describe('paying online', () => {
+  const fill = async (page: Page) => {
+    await page.getByLabel('What you booked').selectOption('hour-2');
+    await page.getByLabel('Date of your booking').fill('2030-01-15');
+    await page.getByLabel('Name on the booking').fill('Pat Renter');
+    await page.getByLabel('Email').fill('pat@example.com');
+    await page.getByLabel('Phone').fill('405-555-0123');
+    await page.getByLabel('Billing street address').fill('123 Main St');
+    await page.getByLabel('Billing ZIP code').fill('73118');
+  };
+
+  test('the Pay step shows the deposit due and the statement name', async ({ page }) => {
+    await page.goto('/book/');
+    await expect(page.getByRole('heading', { name: 'Pay your deposit' })).toBeVisible();
+    await expect(page.getByText('“Rise Concepts”')).toBeVisible();
+    await page.getByLabel('What you booked').selectOption('full-day');
+    await expect(page.getByText('Due now:')).toContainText('$27.50');
+  });
+
+  test('sends the booking, never an amount, and goes on to the iPOSpays page', async ({ page }) => {
+    let sent: Record<string, string> = {};
+    await page.route(`${payments.endpoint}/checkout`, async (route) => {
+      sent = route.request().postDataJSON();
+      await route.fulfill({ json: { url: 'https://payment.ipospays.com/hpp?t=abc' } });
+    });
+    await page.route('https://payment.ipospays.com/**', (route) => route.fulfill({ body: '<title>iPOSpays</title>' }));
+    await page.goto('/book/');
+    await fill(page);
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    await expect(page).toHaveURL('https://payment.ipospays.com/hpp?t=abc');
+    expect(sent).toMatchObject({ package: 'hour-2', bookingDate: '2030-01-15', zip: '73118' });
+    expect(sent).not.toHaveProperty('amount');
+  });
+
+  test('never sends the renter anywhere but ipospays.com', async ({ page }) => {
+    await page.route(`${payments.endpoint}/checkout`, (route) => route.fulfill({ json: { url: 'https://evil.example/pay' } }));
+    await page.goto('/book/');
+    await fill(page);
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    await expect(page.getByRole('alert')).toContainText('Nothing was charged');
+    await expect(page).toHaveURL(/\/book\/$/);
+  });
+
+  test('field errors from the endpoint show beside their fields', async ({ page }) => {
+    await page.route(`${payments.endpoint}/checkout`, (route) =>
+      route.fulfill({ status: 422, json: { error: 'invalid', fields: { zip: 'Enter a 5-digit ZIP code.' } } }),
+    );
+    await page.goto('/book/');
+    await fill(page);
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    await expect(page.getByLabel('Billing ZIP code')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByLabel('Billing ZIP code')).toHaveAccessibleDescription('Enter a 5-digit ZIP code.');
+    await expect(page.getByLabel('Billing ZIP code')).toBeFocused();
+  });
+
+  const REF = 'SUM20300115ABCDE2345';
+
+  test('the complete page shows only what the status check confirms', async ({ page }) => {
+    await page.route(`${payments.endpoint}/status?ref=${REF}`, (route) =>
+      route.fulfill({ json: { ref: REF, status: 'paid', amountCents: 800, cardBrand: 'VISA', last4: '1111' } }),
+    );
+    // iPOSpays adds its own "?..." after ours.
+    await page.goto(`/payment/complete/?ref=${REF}?responseCode=200&transactionReferenceId=${REF}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Payment received');
+    await expect(page.getByText('$8.00')).toBeVisible();
+    await expect(page.getByText('VISA ending in 1111')).toBeVisible();
+  });
+
+  test('a faked "approved" in the address is not believed', async ({ page }) => {
+    await page.route(`${payments.endpoint}/status?ref=${REF}`, (route) => route.fulfill({ json: { ref: REF, status: 'pending' } }));
+    await page.goto(`/payment/complete/?ref=${REF}&responseCode=200&responseMessage=Successful`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your payment is still processing');
+    await expect(page.getByText('Payment received')).toHaveCount(0);
+  });
+
+  test('when the status check fails, it says so and asks them not to pay again', async ({ page }) => {
+    await page.route(`${payments.endpoint}/status?ref=${REF}`, (route) => route.fulfill({ status: 502, json: { error: 'status' } }));
+    await page.goto(`/payment/complete/?ref=${REF}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('We couldn’t confirm your payment yet');
+    await expect(page.getByText(REF)).toBeVisible();
+  });
+
+  for (const [path, heading] of [
+    ['/payment/failed/', 'Your payment didn’t go through'],
+    ['/payment/cancelled/', 'Payment cancelled'],
+  ]) {
+    test(`${path} says nothing was charged and offers another try`, async ({ page }) => {
+      await page.goto(`${path}?ref=${REF}`);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+      await expect(page.getByText('Nothing was charged')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/book/#pay');
+    });
+  }
+
+  for (const path of paymentPages) {
+    test(`${path} has no axe violations and is never indexed`, async ({ page }) => {
+      await page.route(`${payments.endpoint}/**`, (route) => route.fulfill({ json: { status: 'pending' } }));
+      await page.goto(`${path}?ref=${REF}`);
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+      expect(violations.map((v) => v.id)).toEqual([]);
+      await expect.poll(() => overflowPx(page)).toBeLessThanOrEqual(0);
+    });
+  }
 });

@@ -4,6 +4,7 @@ import ContactList from '../components/ContactList.astro';
 import Copy from '../components/Copy.astro';
 import DayPlan from '../components/DayPlan.astro';
 import PageHead from '../components/PageHead.astro';
+import PayForm from '../components/PayForm.astro';
 import { bookingConnected, copy } from '../content/site';
 
 const t = copy.book;
@@ -44,6 +45,7 @@ const connected = bookingConnected();
           </div>
         )
       }
+      {connected && <PayForm />}
     </div>
   </section>
 

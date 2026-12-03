@@ -1,0 +1,8 @@
+---
+import PaymentOutcome from '../../components/PaymentOutcome.astro';
+import { payCopy } from '../../content/payments';
+
+const r = payCopy.result;
+---
+
+<PaymentOutcome title={r.cancelledTitle} body={r.cancelledBody} />
