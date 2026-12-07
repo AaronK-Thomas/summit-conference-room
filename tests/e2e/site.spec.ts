@@ -438,8 +438,8 @@ test.describe('motion without JavaScript', () => {
   });
 });
 
-// ── Paying online (src/content/payments.ts, payments/) ─────────────────────────────────────────────
-// The endpoint at pay.summit4312.com is stood in for with page.route: these tests never reach iPOSpays.
+// ── Paying online (src/content/payments.ts, worker/) ───────────────────────────────────────────────
+// The Worker is stood in for with page.route: these tests never reach it or iPOSpays.
 test.describe('paying online', () => {
   const fill = async (page: Page) => {
     await page.getByLabel('What you booked').selectOption('hour-2');

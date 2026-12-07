@@ -1,0 +1,49 @@
+# The payment endpoint for summit4312.com (worker/README.md).
+#
+# Its [vars] are the settings for BOTH ways it can run: build-lambda.mjs copies them into the AWS Lambda
+# zip (how it runs now), and Cloudflare reads them on `wrangler deploy` (not deployed).
+#
+# The four iPOSpays secrets are NOT here and never go in the repo. They are set once with
+#   wrangler secret put IPOSPAYS_TPN        (and IPOSPAYS_API_KEY, IPOSPAYS_SECRET_KEY, IPOSPAYS_ECOM_TOKEN)
+# and the Worker refuses to make a payment page until all four are set.
+
+name = "summit-pay"
+main = "src/index.js"
+compatibility_date = "2026-11-18"
+
+# Served at https://summit-pay.<account subdomain>.workers.dev for now. No custom domain, no DNS changes.
+workers_dev = true
+preview_urls = false
+
+# Keeps the log lines (references, packages, amounts, iPOSpays errors) in the dashboard.
+[observability]
+enabled = true
+
+# Per-visitor limits (by IP address), to slow anyone scripting the endpoint, for example to make
+# payment pages for testing stolen cards. A real renter makes one or two checkouts and a few status checks.
+# Free plan. namespace_id is any number unique to this account; period is 10 or 60 seconds.
+[[ratelimits]]
+name = "CHECKOUT_LIMIT"
+namespace_id = "4312001"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "STATUS_LIMIT"
+namespace_id = "4312002"
+simple = { limit = 30, period = 60 }
+
+[vars]
+# What the card is charged: this share of the price. 10 = the 10% deposit, 100 = the full price.
+DEPOSIT_PERCENT = "10"
+
+# Where renters come back to, and the only sites allowed to call this from a browser (comma-separated).
+SITE_URL = "https://summit4312.com"
+ALLOWED_ORIGINS = "https://summit4312.com,https://www.summit4312.com"
+
+# Production iPOSpays. The sandbox is the same with .tech in place of .com.
+IPOSPAYS_AUTH_URL = "https://auth.ipospays.com/v1/authenticate-token"
+IPOSPAYS_PAYMENT_URL = "https://payment.ipospays.com/api/v3/external-payment-transaction"
+IPOSPAYS_QUERY_URL = "https://api.ipospays.com/v1/queryPaymentStatus"
+
+# "true" only while setting up: an error answer then includes iPOSpays' exact message. Back to "false" after.
+DEBUG = "false"

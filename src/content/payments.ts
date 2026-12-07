@@ -2,16 +2,16 @@
  * Paying online: the Pay step on the Book page and the pages a renter comes back to from the card page.
  *
  * The card is taken on iPOSpays' own payment page (Dejavoo). The site never sees a card number. The
- * endpoint at pay.summit4312.com (payments/ in this repo, on the GoDaddy hosting) works out the amount
- * from its own price table; nothing here decides what anyone is charged. The amounts below are for
- * display only, and tests/unit/payments.test.ts fails if they drift from payments/src/Pay.php.
+ * endpoint (summit-pay on AWS Lambda, code in worker/ in this repo) works out the amount from its own price table;
+ * nothing here decides what anyone is charged. The amounts below are for display only, and
+ * tests/unit/payments.test.ts fails if they drift from worker/src/pay.js.
  */
 import { blocks, hourlyOptions, hourlyRateCents, tbd, type CopyText } from './site.ts';
 
 export const payments = {
-  /** The payment endpoint (payments/README.md). */
-  endpoint: 'https://pay.summit4312.com',
-  /** The share of the price charged now. Must match DEPOSIT_PERCENT in the endpoint's config.php. */
+  /** The payment endpoint: the Lambda function URL, no trailing slash (worker/README.md). */
+  endpoint: 'https://wsgcyxd3nqnssqnj7xvzgveala0txpfz.lambda-url.us-east-2.on.aws',
+  /** The share of the price charged now. Must match DEPOSIT_PERCENT in worker/wrangler.toml. */
   depositPercent: 10,
 };
 

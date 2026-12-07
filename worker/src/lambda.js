@@ -1,0 +1,73 @@
+/**
+ * The same payment endpoint on AWS Lambda ("summit-pay", us-east-2), behind a function URL.
+ * It runs the Worker's code (index.js) unchanged; this file only turns Lambda's request into a standard
+ * Request and the answer back into what Lambda expects.
+ *
+ * Settings: settings.json, written into the zip by build-lambda.mjs from wrangler.toml [vars].
+ * Keys: the four Lambda environment variables (set-keys.sh), never in the repo or the zip.
+ * DEBUG is always off here: iPOSpays' whole answer is never logged on Lambda.
+ * There is no per-visitor rate limit on Lambda; the function's reserved concurrency (5) caps it instead.
+ */
+import { readFileSync } from 'node:fs';
+import { handle, SECRETS } from './index.js';
+
+/** Kept for the life of the Lambda instance: the iPOSpays sign-in token. */
+const tokenCache = {};
+/** @type {Record<string, any> | undefined} */
+let env;
+
+/** @param {Record<string, any>} event a function URL event (payload format 2.0) */
+export async function handler(event) {
+  env ??= settings(JSON.parse(readFileSync(new URL('./settings.json', import.meta.url), 'utf8')), process.env);
+  return respond(event, env, {
+    fetch: (url, init) => fetch(url, init),
+    cache: tokenCache,
+    now: () => Date.now(),
+    log: (line) => console.log(line),
+  });
+}
+
+/**
+ * The settings from the zip, plus only the four keys from the environment. DEBUG is forced off.
+ * @param {Record<string, string>} vars @param {Record<string, string | undefined>} processEnv
+ */
+export function settings(vars, processEnv) {
+  /** @type {Record<string, string>} */
+  const out = { ...vars, DEBUG: 'false' };
+  for (const k of SECRETS) out[k] = processEnv[k] ?? '';
+  return out;
+}
+
+/**
+ * @param {Record<string, any>} event @param {Record<string, any>} e
+ * @param {import('./index.js').Deps} deps
+ */
+export async function respond(event, e, deps) {
+  return fromResponse(await handle(toRequest(event), e, deps));
+}
+
+/** @param {Record<string, any>} event */
+export function toRequest(event) {
+  const http = event.requestContext?.http ?? {};
+  const method = String(http.method ?? 'GET').toUpperCase();
+  const host = event.requestContext?.domainName ?? 'localhost';
+  const query = event.rawQueryString ? `?${event.rawQueryString}` : '';
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(event.headers ?? {})) if (typeof v === 'string') headers.set(k, v);
+  /** @type {RequestInit} */
+  const init = { method, headers };
+  if (event.body != null && method !== 'GET' && method !== 'HEAD') {
+    init.body = event.isBase64Encoded ? Buffer.from(event.body, 'base64') : String(event.body);
+  }
+  return new Request(`https://${host}${event.rawPath ?? '/'}${query}`, init);
+}
+
+/** @param {Response} res */
+export async function fromResponse(res) {
+  /** @type {Record<string, string>} */
+  const headers = {};
+  res.headers.forEach((v, k) => {
+    headers[k] = v;
+  });
+  return { statusCode: res.status, headers, body: await res.text(), isBase64Encoded: false };
+}
