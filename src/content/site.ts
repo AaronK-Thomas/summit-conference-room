@@ -214,7 +214,7 @@ export const copy = {
       // The deposit line follows Christi's draft policy (copy.book.policy), so it stays a placeholder with it.
       {
         title: 'Get your confirmation',
-        body: tbd('You’ll get an email with the details and a calendar invite, then an invoice for the 10% deposit. We’ll send a reminder the day before.'),
+        body: tbd('You’ll get an email with the details and a calendar invite. Then pay the 10% deposit online to hold your time, and you’ll get a receipt. We’ll send a reminder the day before.'),
       },
       { title: 'Walk in', body: tbd('Arrive a few minutes early. We’ll have the room ready.') },
     ] as { title: string; body: CopyText }[],
@@ -262,11 +262,11 @@ export const copy = {
     /**
      * Christi's draft deposit and cancellation policy (email, 2026-11-16). Still placeholders: she is
      * setting the processing fee, and whether a deposit can be refunded depends on the final rate.
-     * The first line says the deposit is invoiced, because the booking pages take no payment yet
-     * (2026-11-30); it changes if Brett has payment taken online.
+     * The first line says the deposit is paid online (Aaron, 2026-12-08: put up now, adjusted when
+     * Christi replies to the wording sent to her that day).
      */
     policy: [
-      tbd('Booking online holds the room. We’ll email you an invoice for the 10% deposit, then the remaining balance after your booking is confirmed.'),
+      tbd('Pick your time on our booking calendar, then pay the 10% deposit online to hold the room. We’ll invoice the remaining balance after your booking is confirmed.'),
       tbd('Cancel 14 or more days before your booking and your deposit is refunded, minus a processing fee.'),
       tbd('Cancel 7 to 13 days before and your deposit becomes a credit toward a booking within 6 months.'),
       tbd('Cancel less than 7 days before, or miss the booking, and the deposit can’t be refunded.'),
