@@ -8,12 +8,16 @@ import Copy from './Copy.astro';
 import Price from './Price.astro';
 import { formatMoney } from '../lib/money';
 import { blocks, copy, hourlyOptions, hourlyRateCents, isBookingUrl } from '../content/site';
+import { blockPackage, payCopy } from '../content/payments';
 
 interface Props {
   /** The list's accessible name. */
   label: string;
   showPrices?: boolean;
-  /** Add a Book button to each row, linking to that length's booking page (booking page only). */
+  /**
+   * Add a Book button to each row, linking to that length's booking page (booking page only). It opens in
+   * a new tab, and PayForm's script picks the same length in Step 2, ready for when the renter comes back.
+   */
   bookable?: boolean;
 }
 
@@ -40,7 +44,14 @@ const t = copy.book;
           </span>
         )}
         {bookable && isBookingUrl(block.bookingUrl) && (
-          <a class="button button--primary day__book" href={block.bookingUrl} aria-label={t.rowName(`the ${block.name.toLowerCase()}`)}>
+          <a
+            class="button button--primary day__book"
+            href={block.bookingUrl}
+            target="_blank"
+            rel="noopener"
+            data-package={blockPackage(block.id)}
+            aria-label={`${t.rowName(`the ${block.name.toLowerCase()}`)}, ${payCopy.newTab}`}
+          >
             {t.rowLabel}
           </a>
         )}
@@ -60,7 +71,13 @@ const t = copy.book;
           {hourlyOptions.map((o, i) => (
             <>
               {i > 0 && <span aria-hidden="true"> · </span>}
-              <a href={o.bookingUrl} aria-label={t.rowName(o.label)}>
+              <a
+                href={o.bookingUrl}
+                target="_blank"
+                rel="noopener"
+                data-package={`hour-${o.hours}`}
+                aria-label={`${t.rowName(o.label)}, ${payCopy.newTab}`}
+              >
                 {o.label}
               </a>
             </>

@@ -25,6 +25,9 @@ export const packages: { id: string; label: string; priceCents: number | null }[
   { id: 'full-day', label: 'Full day', priceCents: fullDay },
 ];
 
+/** The package a day-plan block is paid as: the morning and the afternoon are each a half day. */
+export const blockPackage = (blockId: string): string => (blockId === 'full-day' ? 'full-day' : 'half-day');
+
 /** The deposit on a price, rounded to the nearest cent the same way the endpoint rounds it. */
 export const depositCents = (priceCents: number, percent = payments.depositPercent): number =>
   Math.floor((priceCents * percent + 50) / 100);
@@ -42,6 +45,10 @@ export const payCopy = {
   title: 'Step 2: Pay your deposit',
   /** Rise matches each payment to its calendar booking by these (the paid email, worker/src/aws.js). */
   sameDetails: 'Use the same name and email you booked with, so we can match your payment to your booking.',
+  /** Added to each Book button's accessible name: it opens the Google booking page in a new tab. */
+  newTab: 'opens the booking calendar in a new tab',
+  /** Shown above the form once a Book button has picked the length for the renter. */
+  picked: (label: string) => `We’ve picked ${label} for you. Once you’ve booked your time in the other tab, pay your deposit here.`,
   /** Christi's draft policy sets the deposit, so the sentence stays a placeholder with it. */
   lede: tbd('Once you’ve picked your time on the booking calendar, pay the 10% deposit here to hold it.') as CopyText,
   statement: 'Your card statement will show the charge as “Rise Concepts”.',

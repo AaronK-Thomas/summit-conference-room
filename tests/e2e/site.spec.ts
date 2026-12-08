@@ -138,11 +138,16 @@ test('the hero photo loads first; the rest wait until scrolled to', async ({ pag
 test('each length on the booking page links to its own booking calendar', async ({ page }) => {
   await page.goto('/book/');
   await expect(page.locator('[data-booking-pending]')).toHaveCount(0);
+  const newTab = ', opens the booking calendar in a new tab';
   for (const block of blocks) {
-    await expect(page.getByRole('link', { name: `Book the ${block.name.toLowerCase()}`, exact: true })).toHaveAttribute('href', block.bookingUrl);
+    const link = page.getByRole('link', { name: `Book the ${block.name.toLowerCase()}${newTab}`, exact: true });
+    await expect(link).toHaveAttribute('href', block.bookingUrl);
+    await expect(link).toHaveAttribute('target', '_blank');
   }
   for (const o of hourlyOptions) {
-    await expect(page.getByRole('link', { name: `Book ${o.label}`, exact: true })).toHaveAttribute('href', o.bookingUrl);
+    const link = page.getByRole('link', { name: `Book ${o.label}${newTab}`, exact: true });
+    await expect(link).toHaveAttribute('href', o.bookingUrl);
+    await expect(link).toHaveAttribute('target', '_blank');
   }
   await expect(page.getByRole('main').getByRole('term').filter({ hasText: /^Phone$/ })).toBeVisible();
 });
@@ -457,6 +462,36 @@ test.describe('paying online', () => {
     await expect(page.getByText('“Rise Concepts”')).toBeVisible();
     await page.getByLabel('What you booked').selectOption('full-day');
     await expect(page.getByText('Due now:')).toContainText('$27.50');
+  });
+
+  test('a Book button opens the calendar in a new tab and picks the same length in Step 2', async ({ page, context }) => {
+    await context.route('https://calendar.google.com/**', (route) => route.fulfill({ body: '<title>Booking calendar</title>' }));
+    await page.goto('/book/');
+    const [calendar] = await Promise.all([
+      context.waitForEvent('page'),
+      page.getByRole('link', { name: 'Book 2 hours, opens the booking calendar in a new tab' }).click(),
+    ]);
+    await expect(calendar).toHaveURL(/calendar\.google\.com/);
+    await expect(page).toHaveURL(/\/book\/\?package=hour-2#pay$/, { timeout: 10_000 });
+    await expect(page.getByLabel('What you booked')).toHaveValue('hour-2');
+    await expect(page.getByText('Due now:')).toHaveText(/Due now:\s*\$8$/);
+    await expect(page.getByRole('status').filter({ hasText: 'We’ve picked 2 hours for you' })).toBeVisible();
+
+    await page.bringToFront();
+    const [fullDay] = await Promise.all([
+      context.waitForEvent('page'),
+      page.getByRole('link', { name: 'Book the full day, opens the booking calendar in a new tab' }).click(),
+    ]);
+    await fullDay.close();
+    await expect(page.getByLabel('What you booked')).toHaveValue('full-day');
+  });
+
+  test('?package= in the address picks the length, and anything else is ignored', async ({ page }) => {
+    await page.goto('/book/?package=half-day#pay');
+    await expect(page.getByLabel('What you booked')).toHaveValue('half-day');
+    await expect(page.getByText('Due now:')).toHaveText(/Due now:\s*\$14$/);
+    await page.goto('/book/?package=free#pay');
+    await expect(page.getByLabel('What you booked')).toHaveValue('');
   });
 
   test('sends the booking, never an amount, and goes on to the iPOSpays page', async ({ page }) => {

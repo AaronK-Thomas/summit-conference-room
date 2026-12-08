@@ -19,6 +19,7 @@ const f = t.fields;
   <h2>{t.title}</h2>
   <p><Copy value={t.lede} /> {t.sameDetails}</p>
   <p class="pay__note">{t.secure} {t.statement}</p>
+  <p class="pay__picked" role="status" data-pay-picked hidden></p>
 
   <form class="pay__form" method="post" action={`${payments.endpoint}/checkout`} data-pay-form novalidate>
     <p class="pay__alert" role="alert" data-pay-alert hidden></p>
@@ -84,7 +85,12 @@ const f = t.fields;
   </form>
 </div>
 
-<script define:vars={{ endpoint: payments.endpoint, copy: { error: t.error, check: t.check, working: t.working, submit: t.submit } }}>
+<script
+  define:vars={{
+    endpoint: payments.endpoint,
+    copy: { error: t.error, check: t.check, working: t.working, submit: t.submit, picked: t.picked('{label}') },
+  }}
+>
   const form = document.querySelector('[data-pay-form]');
   const alertBox = form.querySelector('[data-pay-alert]');
   const submit = form.querySelector('[data-pay-submit]');
@@ -135,7 +141,35 @@ const f = t.fields;
     dueAmount.textContent = amount ?? '';
   };
   packageSelect.addEventListener('change', updateDue);
+
+  // Book first, pay next. A Book button opens the Google booking page in a new tab and picks the same
+  // length here, so Step 2 is ready when the renter comes back. ?package= in the address does the same,
+  // for links from the booking page and its confirmation email (/book/?package=hour-2#pay).
+  const picked = document.querySelector('[data-pay-picked]');
+  const pick = (id, announce) => {
+    const option = [...packageSelect.options].find((o) => o.value === id && id !== '');
+    if (!option) return false;
+    packageSelect.value = id;
+    updateDue();
+    if (announce) {
+      picked.textContent = copy.picked.replace('{label}', option.textContent.replace(/\s*\(.*\)$/, '').toLowerCase());
+      picked.hidden = false;
+    }
+    return true;
+  };
+  pick(new URLSearchParams(location.search).get('package') ?? '', false);
   updateDue();
+  for (const link of document.querySelectorAll('a[data-package]')) {
+    link.addEventListener('click', () => {
+      if (!pick(link.dataset.package, true)) return;
+      const url = new URL(location.href);
+      url.searchParams.set('package', link.dataset.package);
+      url.hash = 'pay';
+      history.replaceState(null, '', url);
+      // The new tab has the focus; this tab waits at Step 2 for the renter's return.
+      document.getElementById('pay')?.scrollIntoView({ block: 'start' });
+    });
+  }
 
   // Back from a plain (script-less) post that the endpoint sent back here.
   const flag = new URLSearchParams(location.search).get('pay');
@@ -185,6 +219,11 @@ const f = t.fields;
 
   .pay__note {
     color: var(--ink-soft);
+  }
+
+  .pay__picked {
+    margin: 0;
+    font-weight: 600;
   }
 
   .pay__form {
