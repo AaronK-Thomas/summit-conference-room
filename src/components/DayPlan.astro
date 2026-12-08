@@ -8,7 +8,7 @@ import Copy from './Copy.astro';
 import Price from './Price.astro';
 import { formatMoney } from '../lib/money';
 import { blocks, copy, hourlyOptions, hourlyRateCents, isBookingUrl } from '../content/site';
-import { blockPackage, payCopy } from '../content/payments';
+import { blockPackage, payCopy, payments } from '../content/payments';
 
 interface Props {
   /** The list's accessible name. */
@@ -23,6 +23,8 @@ interface Props {
 
 const { label, showPrices = false, bookable = false } = Astro.props;
 const t = copy.book;
+// Booking on our own form: the Book buttons pick the length in it instead of opening Google's pages.
+const onSite = payments.pickTimeOnSite;
 ---
 
 <ul class="day bare-list" aria-label={label} data-reveal="stagger">
@@ -46,11 +48,11 @@ const t = copy.book;
         {bookable && isBookingUrl(block.bookingUrl) && (
           <a
             class="button button--primary day__book"
-            href={block.bookingUrl}
-            target="_blank"
-            rel="noopener"
+            href={onSite ? '#pay' : block.bookingUrl}
+            target={onSite ? undefined : '_blank'}
+            rel={onSite ? undefined : 'noopener'}
             data-package={blockPackage(block.id)}
-            aria-label={`${t.rowName(`the ${block.name.toLowerCase()}`)}, ${payCopy.newTab}`}
+            aria-label={`${t.rowName(`the ${block.name.toLowerCase()}`)}${onSite ? '' : `, ${payCopy.newTab}`}`}
           >
             {t.rowLabel}
           </a>
@@ -72,11 +74,11 @@ const t = copy.book;
             <>
               {i > 0 && <span aria-hidden="true"> · </span>}
               <a
-                href={o.bookingUrl}
-                target="_blank"
-                rel="noopener"
+                href={onSite ? '#pay' : o.bookingUrl}
+                target={onSite ? undefined : '_blank'}
+                rel={onSite ? undefined : 'noopener'}
                 data-package={`hour-${o.hours}`}
-                aria-label={`${t.rowName(o.label)}, ${payCopy.newTab}`}
+                aria-label={`${t.rowName(o.label)}${onSite ? '' : `, ${payCopy.newTab}`}`}
               >
                 {o.label}
               </a>

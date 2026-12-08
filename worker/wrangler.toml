@@ -50,5 +50,12 @@ IPOSPAYS_QUERY_URL = "https://api.ipospays.com/v1/queryPaymentStatus"
 BOOKINGS_TABLE = "summit-pay-bookings"
 NOTIFY_FROM = "summit@riseconcepts.com"
 
+# The calendar renters book onto (src/google.js). The endpoint signs in as this account (google-signin.mjs);
+# without that sign-in, renters don't pick a time on the site.
+CALENDAR_ID = "summit@riseconcepts.com"
+# "true" turns on booking a time on the site (GET /slots; checkout needs a time and holds it). Turn it on
+# together with payments.pickTimeOnSite in src/content/payments.ts, never before: the site's form must send a time.
+BOOK_ON_SITE = "false"
+
 # "true" only while setting up: an error answer then includes iPOSpays' exact message. Back to "false" after.
 DEBUG = "false"

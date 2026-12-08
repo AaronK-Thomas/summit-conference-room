@@ -7,6 +7,8 @@
  * comes from PRICES below.
  */
 
+import { clock, endTime } from './slots.js';
+
 /**
  * The room's prices in whole cents (Christi, 2026-11-25: $40 an hour, $140 a half day, $275 all day).
  * The site shows the same prices from src/content/site.ts; tests/unit/payments.test.ts fails if the two
@@ -289,18 +291,22 @@ function clean(s) {
 /**
  * The booking details kept until the deposit is paid, for the email to Rise. Only what the email needs.
  * @param {Record<string, string>} v the cleaned fields from validate() @param {number} amount cents charged
+ * @param {string} [start] the chosen time (HH:MM), when renters pick a time on the site
+ * @returns {{ package: string, bookingDate: string, start?: string, name: string, email: string, phone: string, amountCents: number }}
  */
-export function bookingDetails(v, amount) {
-  return { package: v.package, bookingDate: v.bookingDate, name: v.name, email: v.email, phone: v.phone, amountCents: amount };
+export function bookingDetails(v, amount, start) {
+  return { package: v.package, bookingDate: v.bookingDate, ...(start ? { start } : {}), name: v.name, email: v.email, phone: v.phone, amountCents: amount };
 }
 
 /** @param {number} c */
 const dollars = (c) => `$${Math.floor(c / 100)}.${String(c % 100).padStart(2, '0')}`;
 
 /**
- * The email to Rise when a deposit is paid. Plain text. Line breaks are taken out of every value.
+ * The email to Rise when a deposit is paid (and the description on the calendar event). Plain text. Line
+ * breaks are taken out of every value.
  * @param {string} ref
- * @param {{ package: string, bookingDate: string, name: string, email: string, phone: string, amountCents: number }} b
+ * @param {{ package: string, bookingDate: string, start?: string, name: string, email: string, phone: string, amountCents: number, placed?: 'added' | 'conflict' }} b
+ *   start: the booked time (HH:MM) when renters pick a time on the site; placed: what happened on the calendar
  * @param {{ amountCents: number | null, cardBrand: string | null, last4: string | null }} paid what iPOSpays reported
  */
 export function paidEmail(ref, b, paid) {
@@ -311,12 +317,23 @@ export function paidEmail(ref, b, paid) {
   const amount = paid.amountCents ?? b.amountCents;
   const card = paid.cardBrand || paid.last4 ? `${paid.cardBrand ?? 'Card'}${paid.last4 ? ` ending ${paid.last4}` : ''}` : 'not given';
   const what = pkg ? pkg.label : one(b.package);
+  const time = b.start ? `, ${clock(b.start)} to ${clock(endTime(b.package, b.start))}` : '';
+  const conflict = b.placed === 'conflict';
+  const calendarLines = !b.start
+    ? ['Match it to their booking on the summit@riseconcepts.com calendar. The payment is in the iPOSpays', 'portal under the reference above.']
+    : conflict
+      ? [
+          'ACTION NEEDED: this time was taken by the time they paid, so it is NOT on the calendar.',
+          'Please contact them to pick another time or refund the deposit. The payment is in the iPOSpays',
+          'portal under the reference above.',
+        ]
+      : ['It is on the summit@riseconcepts.com calendar, and they were sent a calendar invite.', 'The payment is in the iPOSpays portal under the reference above.'];
   return {
-    subject: one(`Deposit paid: ${what}, ${day} (${one(b.name)})`).slice(0, 200),
+    subject: one(`${conflict ? 'ACTION NEEDED, time taken. ' : ''}Deposit paid: ${what}, ${day}${time} (${one(b.name)})`).slice(0, 200),
     text: [
       'A deposit was paid on summit4312.com.',
       '',
-      `Booked:     ${what} on ${day}`,
+      `Booked:     ${what} on ${day}${time}`,
       `Name:       ${one(b.name)}`,
       `Email:      ${one(b.email)}`,
       `Phone:      ${one(b.phone)}`,
@@ -325,8 +342,7 @@ export function paidEmail(ref, b, paid) {
       `Card:       ${card}`,
       `Reference:  ${ref}`,
       '',
-      'Match it to their booking on the summit@riseconcepts.com calendar. The payment is in the iPOSpays',
-      'portal under the reference above.',
+      ...calendarLines,
     ].join('\n'),
   };
 }

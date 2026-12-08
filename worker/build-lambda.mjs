@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const here = new URL('.', import.meta.url).pathname;
-const FILES = ['index.js', 'ipos.js', 'pay.js', 'lambda.js', 'aws.js'];
+const FILES = ['index.js', 'ipos.js', 'pay.js', 'lambda.js', 'aws.js', 'slots.js', 'google.js'];
 const toml = readFileSync(join(here, 'wrangler.toml'), 'utf8');
 const vars = Object.fromEntries(
   [...toml.slice(toml.indexOf('[vars]')).matchAll(/^([A-Z_]+) = "([^"]*)"$/gm)].map((m) => [m[1], m[2]]),

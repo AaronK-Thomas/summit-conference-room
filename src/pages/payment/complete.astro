@@ -19,6 +19,7 @@ const r = payCopy.result;
       <p class="lede" data-result-body aria-live="polite"></p>
       <noscript><p class="lede">{r.noScript}</p></noscript>
       <dl class="result__facts" data-result-facts hidden>
+        <div data-fact="booked" hidden><dt>{r.booked}</dt><dd></dd></div>
         <div data-fact="amount" hidden><dt>{r.amount}</dt><dd></dd></div>
         <div data-fact="card" hidden><dt>{r.card}</dt><dd></dd></div>
         <div data-fact="reference" hidden><dt>{r.reference}</dt><dd></dd></div>
@@ -62,7 +63,19 @@ const r = payCopy.result;
       const s = await res.json();
       if (!res.ok) throw new Error(String(res.status));
       if (s.status === 'paid') {
-        show(r.paidTitle, r.paidBody);
+        // Booked on the site: the time, and whether it made the calendar.
+        const b = s.booking;
+        const placed = { added: r.bookedAdded, conflict: r.bookedConflict, pending: r.bookedPending }[b?.placed];
+        show(r.paidTitle, placed ? `${r.paidBody} ${placed}` : r.paidBody);
+        if (b && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && /^\d{2}:\d{2}$/.test(b.start) && /^\d{2}:\d{2}$/.test(b.end)) {
+          const day = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+            .format(new Date(`${b.date}T12:00:00Z`));
+          const clock = (hhmm) => {
+            const [h, m] = hhmm.split(':').map(Number);
+            return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+          };
+          fact('booked', `${day}, ${clock(b.start)} to ${clock(b.end)}`);
+        }
         if (Number.isInteger(s.amountCents)) fact('amount', money(s.amountCents));
         if (s.last4) fact('card', `${s.cardBrand ?? 'Card'} ending in ${s.last4}`);
       } else if (s.status === 'declined') show(r.declinedTitle, r.declinedBody, true);

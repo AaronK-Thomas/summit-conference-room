@@ -136,6 +136,7 @@ test('the hero photo loads first; the rest wait until scrolled to', async ({ pag
 });
 
 test('each length on the booking page links to its own booking calendar', async ({ page }) => {
+  test.skip(payments.pickTimeOnSite, 'with booking on the site, the Book buttons stay on this page');
   await page.goto('/book/');
   await expect(page.locator('[data-booking-pending]')).toHaveCount(0);
   const newTab = ', opens the booking calendar in a new tab';
@@ -443,12 +444,20 @@ test.describe('motion without JavaScript', () => {
   });
 });
 
+/** The length and date fields, whose labels depend on payments.pickTimeOnSite. */
+const lengthField = (page: Page) => page.getByLabel(payments.pickTimeOnSite ? 'Length' : 'What you booked', { exact: true });
+const dateField = (page: Page) => page.getByLabel(payments.pickTimeOnSite ? 'Day' : 'Date of your booking', { exact: true });
+
 // ── Paying online (src/content/payments.ts, worker/) ───────────────────────────────────────────────
 // The Worker is stood in for with page.route: these tests never reach it or iPOSpays.
 test.describe('paying online', () => {
+  // With booking on the site the same form has a Start time, filled from /slots: stood in for here.
+  test.beforeEach(async ({ page }) => {
+    await page.route(`${payments.endpoint}/slots?**`, (route) => route.fulfill({ json: { date: '2030-01-15', package: 'hour-2', times: ['09:00'] } }));
+  });
   const fill = async (page: Page) => {
-    await page.getByLabel('What you booked').selectOption('hour-2');
-    await page.getByLabel('Date of your booking').fill('2030-01-15');
+    await lengthField(page).selectOption('hour-2');
+    await dateField(page).fill('2030-01-15');
     await page.getByLabel('Name on the booking').fill('Pat Renter');
     await page.getByLabel('Email').fill('pat@example.com');
     await page.getByLabel('Phone').fill('405-555-0123');
@@ -457,14 +466,16 @@ test.describe('paying online', () => {
   };
 
   test('the Pay step shows the deposit due and the statement name', async ({ page }) => {
+    test.skip(payments.pickTimeOnSite, 'with booking on the site, the Book buttons stay on this page');
     await page.goto('/book/');
     await expect(page.getByRole('heading', { name: 'Pay your deposit' })).toBeVisible();
     await expect(page.getByText('“Rise Concepts”')).toBeVisible();
-    await page.getByLabel('What you booked').selectOption('full-day');
+    await lengthField(page).selectOption('full-day');
     await expect(page.getByText('Due now:')).toContainText('$27.50');
   });
 
   test('a Book button opens the calendar in a new tab and picks the same length in Step 2', async ({ page, context }) => {
+    test.skip(payments.pickTimeOnSite, 'with booking on the site, the Book buttons stay on this page');
     await context.route('https://calendar.google.com/**', (route) => route.fulfill({ body: '<title>Booking calendar</title>' }));
     await page.goto('/book/');
     const [calendar] = await Promise.all([
@@ -473,7 +484,7 @@ test.describe('paying online', () => {
     ]);
     await expect(calendar).toHaveURL(/calendar\.google\.com/);
     await expect(page).toHaveURL(/\/book\/\?package=hour-2#pay$/, { timeout: 10_000 });
-    await expect(page.getByLabel('What you booked')).toHaveValue('hour-2');
+    await expect(lengthField(page)).toHaveValue('hour-2');
     await expect(page.getByText('Due now:')).toHaveText(/Due now:\s*\$8$/);
     await expect(page.getByRole('status').filter({ hasText: 'We’ve picked 2 hours for you' })).toBeVisible();
 
@@ -483,15 +494,15 @@ test.describe('paying online', () => {
       page.getByRole('link', { name: 'Book the full day, opens the booking calendar in a new tab' }).click(),
     ]);
     await fullDay.close();
-    await expect(page.getByLabel('What you booked')).toHaveValue('full-day');
+    await expect(lengthField(page)).toHaveValue('full-day');
   });
 
   test('?package= in the address picks the length, and anything else is ignored', async ({ page }) => {
     await page.goto('/book/?package=half-day#pay');
-    await expect(page.getByLabel('What you booked')).toHaveValue('half-day');
+    await expect(lengthField(page)).toHaveValue('half-day');
     await expect(page.getByText('Due now:')).toHaveText(/Due now:\s*\$14$/);
     await page.goto('/book/?package=free#pay');
-    await expect(page.getByLabel('What you booked')).toHaveValue('');
+    await expect(lengthField(page)).toHaveValue('');
   });
 
   test('sends the booking, never an amount, and goes on to the iPOSpays page', async ({ page }) => {
@@ -579,4 +590,98 @@ test.describe('paying online', () => {
       await expect.poll(() => overflowPx(page)).toBeLessThanOrEqual(0);
     });
   }
+});
+
+// ── Booking on the site (payments.pickTimeOnSite) ───────────────────────────────────────────────────
+// Runs only with the switch on. The endpoint is stood in for with page.route.
+test.describe('booking on the site', () => {
+  test.skip(!payments.pickTimeOnSite, 'pickTimeOnSite is off');
+  const DAY = '2030-01-15';
+  const slots = (page: Page, times: string[] | null) =>
+    page.route(`${payments.endpoint}/slots?**`, (route) =>
+      times ? route.fulfill({ json: { date: DAY, package: 'hour-2', times } }) : route.fulfill({ status: 502, json: { error: 'slots' } }),
+    );
+
+  test('picking a length and a day lists only the open times, with their end times', async ({ page }) => {
+    let asked = '';
+    await page.route(`${payments.endpoint}/slots?**`, (route) => {
+      asked = route.request().url();
+      return route.fulfill({ json: { date: DAY, package: 'hour-2', times: ['09:00', '13:30'] } });
+    });
+    await page.goto('/book/');
+    await expect(page.getByRole('heading', { name: 'Pick your time and pay the deposit' })).toBeVisible();
+    await expect(page.getByLabel('Start time')).toBeDisabled();
+    await page.getByLabel('Length', { exact: true }).selectOption('hour-2');
+    await page.getByLabel('Day', { exact: true }).fill(DAY);
+    await expect(page.getByLabel('Start time')).toBeEnabled();
+    expect(asked).toContain(`package=hour-2&date=${DAY}`);
+    await expect(page.getByLabel('Start time').locator('option')).toHaveText(['Choose a time', '9:00 a.m. to 11:00 a.m.', '1:30 p.m. to 3:30 p.m.']);
+  });
+
+  test('a day with nothing open says so, and a failure says to call or email', async ({ page }) => {
+    await slots(page, []);
+    await page.goto('/book/');
+    await page.getByLabel('Length', { exact: true }).selectOption('hour-2');
+    await page.getByLabel('Day', { exact: true }).fill(DAY);
+    await expect(page.getByLabel('Start time').locator('option')).toHaveText(['No open times that day. Try another day.']);
+    await page.unroute(`${payments.endpoint}/slots?**`);
+    await slots(page, null);
+    await page.getByLabel('Day', { exact: true }).fill('2030-01-16');
+    await expect(page.getByLabel('Start time').locator('option')).toHaveText(['We couldn’t load the open times. Please try again, or call or email us.']);
+  });
+
+  test('a Book button above picks the length here and moves to the Day field', async ({ page }) => {
+    await slots(page, ['09:00']);
+    await page.goto('/book/');
+    await page.getByRole('link', { name: 'Book 2 hours', exact: true }).click();
+    await expect(page.getByLabel('Length', { exact: true })).toHaveValue('hour-2');
+    await expect(page.getByLabel('Day', { exact: true })).toBeFocused();
+    await expect(page.getByRole('status').filter({ hasText: 'Now choose a day and a time' })).toBeVisible();
+  });
+
+  test('sends the chosen time; if it was just taken, says so and refreshes the times', async ({ page }) => {
+    let sent: Record<string, string> = {};
+    let times = ['09:00', '13:30'];
+    await page.route(`${payments.endpoint}/slots?**`, (route) => route.fulfill({ json: { date: DAY, package: 'hour-2', times } }));
+    await page.route(`${payments.endpoint}/checkout`, async (route) => {
+      sent = route.request().postDataJSON();
+      times = ['13:30'];
+      await route.fulfill({ status: 409, json: { error: 'taken' } });
+    });
+    await page.goto('/book/');
+    await page.getByLabel('Length', { exact: true }).selectOption('hour-2');
+    await page.getByLabel('Day', { exact: true }).fill(DAY);
+    await page.getByLabel('Start time').selectOption('09:00');
+    await page.getByLabel('Name on the booking').fill('Pat Renter');
+    await page.getByLabel('Email').fill('pat@example.com');
+    await page.getByLabel('Phone').fill('405-555-0123');
+    await page.getByLabel('Billing street address').fill('123 Main St');
+    await page.getByLabel('Billing ZIP code').fill('73118');
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    await expect(page.getByRole('alert')).toHaveText('That time was just taken. Please choose another time.');
+    expect(sent).toMatchObject({ package: 'hour-2', bookingDate: DAY, startTime: '09:00' });
+    expect(sent).not.toHaveProperty('amount');
+    await expect(page.getByLabel('Start time').locator('option')).toHaveText(['Choose a time', '1:30 p.m. to 3:30 p.m.']);
+    await expect(page.getByLabel('Start time')).toBeFocused();
+  });
+
+  test('the complete page shows the booked time and that the invite is coming', async ({ page }) => {
+    const REF = 'SUM20300115ABCDE2345';
+    await page.route(`${payments.endpoint}/status?ref=${REF}`, (route) =>
+      route.fulfill({ json: { ref: REF, status: 'paid', amountCents: 800, cardBrand: 'VISA', last4: '1111', booking: { date: DAY, start: '09:00', end: '11:00', package: 'hour-2', placed: 'added' } } }),
+    );
+    await page.goto(`/payment/complete/?ref=${REF}`);
+    await expect(page.getByText('Tuesday, January 15, 2030, 9:00 a.m. to 11:00 a.m.')).toBeVisible();
+    await expect(page.getByText(/A calendar invite is on its way from summit@riseconcepts\.com/)).toBeVisible();
+  });
+
+  test('the Book page has no axe violations with the booking form', async ({ page }) => {
+    await slots(page, ['09:00']);
+    await page.goto('/book/');
+    await page.getByLabel('Length', { exact: true }).selectOption('hour-2');
+    await page.getByLabel('Day', { exact: true }).fill(DAY);
+    await expect(page.getByLabel('Start time')).toBeEnabled();
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
 });

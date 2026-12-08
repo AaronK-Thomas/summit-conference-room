@@ -10,22 +10,39 @@
 import Copy from './Copy.astro';
 import { formatMoney } from '../lib/money';
 import { depositCents, packages, payCopy, payments } from '../content/payments';
+import { clock, LENGTHS, startsFor } from '../../worker/src/slots.js';
 
 const t = payCopy;
 const f = t.fields;
+// With pickTimeOnSite the same form books an open time (worker/src/slots.js) and takes the deposit.
+const pick = payments.pickTimeOnSite;
+// Without a script the time list can't be filled, so it offers every start the rules allow; the endpoint
+// still refuses a time that isn't open.
+const everyStart = startsFor('hour-1');
+const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k, v.minutes]));
 ---
 
 <div class="pay surface-sky" id="pay" data-reveal>
-  <h2>{t.title}</h2>
-  <p><Copy value={t.lede} /> {t.sameDetails}</p>
+  <h2>{pick ? t.bookTitle : t.title}</h2>
+  {
+    pick ? (
+      <p>
+        <Copy value={t.bookLede} />
+      </p>
+    ) : (
+      <p>
+        <Copy value={t.lede} /> {t.sameDetails}
+      </p>
+    )
+  }
   <p class="pay__note">{t.secure} {t.statement}</p>
   <p class="pay__picked" role="status" data-pay-picked hidden></p>
 
-  <form class="pay__form" method="post" action={`${payments.endpoint}/checkout`} data-pay-form novalidate>
+  <form class="pay__form" method="post" action={`${payments.endpoint}/checkout`} data-pay-form data-pick-time={pick ? '' : undefined} novalidate>
     <p class="pay__alert" role="alert" data-pay-alert hidden></p>
 
     <div class="field field--wide">
-      <label for="pay-package">{f.package}</label>
+      <label for="pay-package">{pick ? f.length : f.package}</label>
       <select id="pay-package" name="package" required aria-describedby="pay-package-err">
         <option value="">{f.choose}</option>
         {
@@ -42,10 +59,28 @@ const f = t.fields;
     </div>
 
     <div class="field">
-      <label for="pay-date">{f.bookingDate}</label>
+      <label for="pay-date">{pick ? f.day : f.bookingDate}</label>
       <input id="pay-date" name="bookingDate" type="date" required aria-describedby="pay-date-err" />
       <span class="field__error" id="pay-date-err" data-error-for="bookingDate"></span>
     </div>
+
+    {
+      pick && (
+        <div class="field">
+          <label for="pay-time">{t.time.label}</label>
+          <select id="pay-time" name="startTime" required aria-describedby="pay-time-hint pay-time-err">
+            <option value="">{t.time.choose}</option>
+            {everyStart.map((s) => (
+              <option value={s}>{clock(s)}</option>
+            ))}
+          </select>
+          <span class="field__hint" id="pay-time-hint">
+            {t.time.hint}
+          </span>
+          <span class="field__error" id="pay-time-err" data-error-for="startTime" />
+        </div>
+      )
+    }
 
     <div class="field">
       <label for="pay-name">{f.name}</label>
@@ -88,7 +123,16 @@ const f = t.fields;
 <script
   define:vars={{
     endpoint: payments.endpoint,
-    copy: { error: t.error, check: t.check, working: t.working, submit: t.submit, picked: t.picked('{label}') },
+    copy: {
+      error: t.error,
+      check: t.check,
+      working: t.working,
+      submit: t.submit,
+      picked: (pick ? t.pickedHere : t.picked)('{label}'),
+      taken: t.taken,
+      time: t.time,
+    },
+    minutesOf,
   }}
 >
   const form = document.querySelector('[data-pay-form]');
@@ -142,6 +186,53 @@ const f = t.fields;
   };
   packageSelect.addEventListener('change', updateDue);
 
+  // Booking on the site (pickTimeOnSite): the Day and Start time fields offer only open times, from the
+  // endpoint's /slots, refreshed whenever the length or the day changes.
+  const timeSelect = form.elements.namedItem('startTime');
+  const plusDays = (date, n) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  const clock = (hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'a.m.' : 'p.m.'}`;
+  };
+  const endOf = (pkg, hhmm) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    const e = h * 60 + m + (minutesOf[pkg] ?? 0);
+    return `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
+  };
+  let timesAsked = 0;
+  const loadTimes = async () => {
+    if (!timeSelect) return;
+    const pkg = packageSelect.value;
+    const date = dateInput.value;
+    const only = (text) => {
+      timeSelect.replaceChildren(new Option(text, ''));
+      timeSelect.disabled = true;
+    };
+    if (!pkg || !date) return only(copy.time.first);
+    const asked = ++timesAsked;
+    only(copy.time.loading);
+    try {
+      const res = await fetch(`${endpoint}/slots?package=${encodeURIComponent(pkg)}&date=${encodeURIComponent(date)}`);
+      const body = await res.json();
+      if (asked !== timesAsked) return; // a newer choice is already loading
+      if (!res.ok || !Array.isArray(body.times)) throw new Error(String(res.status));
+      if (!body.times.length) return only(copy.time.none);
+      timeSelect.replaceChildren(
+        new Option(copy.time.choose, ''),
+        ...body.times.map((t) => new Option(`${clock(t)} to ${clock(endOf(pkg, t))}`, t)),
+      );
+      timeSelect.disabled = false;
+    } catch {
+      if (asked === timesAsked) only(copy.time.error);
+    }
+  };
+  if (timeSelect) {
+    dateInput.min = plusDays(today, 1);
+    dateInput.max = plusDays(today, 90);
+    packageSelect.addEventListener('change', loadTimes);
+    dateInput.addEventListener('change', loadTimes);
+  }
+
   // Book first, pay next. A Book button opens the Google booking page in a new tab and picks the same
   // length here, so Step 2 is ready when the renter comes back. ?package= in the address does the same,
   // for links from the booking page and its confirmation email (/book/?package=hour-2#pay).
@@ -159,15 +250,21 @@ const f = t.fields;
   };
   pick(new URLSearchParams(location.search).get('package') ?? '', false);
   updateDue();
+  loadTimes();
   for (const link of document.querySelectorAll('a[data-package]')) {
-    link.addEventListener('click', () => {
+    link.addEventListener('click', (event) => {
       if (!pick(link.dataset.package, true)) return;
+      // On: stay on this page and do the jump here, so the focus can land on the Day field.
+      if (timeSelect) event.preventDefault();
+      loadTimes();
       const url = new URL(location.href);
       url.searchParams.set('package', link.dataset.package);
       url.hash = 'pay';
       history.replaceState(null, '', url);
-      // The new tab has the focus; this tab waits at Step 2 for the renter's return.
+      // Off: the new tab has the focus, and this tab waits at Step 2 for the renter's return.
+      // On: the link goes to #pay on this page, and the Day field is next.
       document.getElementById('pay')?.scrollIntoView({ block: 'start' });
+      if (timeSelect) dateInput.focus({ preventScroll: true });
     });
   }
 
@@ -175,6 +272,7 @@ const f = t.fields;
   const flag = new URLSearchParams(location.search).get('pay');
   if (flag === 'check') showAlert(copy.check);
   if (flag === 'error') showAlert(copy.error);
+  if (flag === 'taken') showAlert(copy.taken);
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -193,7 +291,11 @@ const f = t.fields;
         location.assign(body.url);
         return;
       }
-      if (res.status === 422 && body.fields) showErrors(body.fields);
+      if (res.status === 409) {
+        showAlert(copy.taken);
+        await loadTimes();
+        timeSelect?.focus();
+      } else if (res.status === 422 && body.fields) showErrors(body.fields);
       else showAlert(copy.error);
     } catch {
       showAlert(copy.error);

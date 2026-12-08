@@ -13,6 +13,13 @@ export const payments = {
   endpoint: 'https://wsgcyxd3nqnssqnj7xvzgveala0txpfz.lambda-url.us-east-2.on.aws',
   /** The share of the price charged now. Must match DEPOSIT_PERCENT in worker/wrangler.toml. */
   depositPercent: 10,
+  /**
+   * Renters pick an open time on our own form and it's booked once the deposit is paid (worker/README.md,
+   * "Booking on the site"). Off: the Book buttons open the Google booking pages and the form only takes the
+   * deposit. Turn on only once the endpoint has the bookings table and the Google sign-in, or /slots
+   * isn't there and no times can be picked.
+   */
+  pickTimeOnSite: false,
 };
 
 const halfDay = blocks.find((b) => b.id === 'morning')?.priceCents ?? null;
@@ -51,12 +58,32 @@ export const payCopy = {
   picked: (label: string) => `We’ve picked ${label} for you. Once you’ve booked your time in the other tab, pay your deposit here.`,
   /** Christi's draft policy sets the deposit, so the sentence stays a placeholder with it. */
   lede: tbd('Once you’ve picked your time on the booking calendar, pay the 10% deposit here to hold it.') as CopyText,
+  /** With pickTimeOnSite: one form books the time and takes the deposit. */
+  bookTitle: 'Pick your time and pay the deposit',
+  /** The hold matches HOLD_MS in worker/src/index.js; the deposit follows Christi's draft policy. */
+  bookLede: tbd('Choose a length, a day and an open time. We hold your time for 30 minutes while you pay the 10% deposit, and it’s booked the moment your payment goes through.') as CopyText,
+  /** With pickTimeOnSite, after a Book button above picks the length. */
+  pickedHere: (label: string) => `We’ve picked ${label} for you. Now choose a day and a time.`,
+  /** The chosen time was taken between showing it and paying (endpoint answers 409). */
+  taken: 'That time was just taken. Please choose another time.',
+  time: {
+    label: 'Start time',
+    hint: 'Central time. Weekdays, 8:00 a.m. to 5:00 p.m., from tomorrow up to 90 days ahead.',
+    first: 'Choose a length and a day first',
+    loading: 'Checking open times…',
+    choose: 'Choose a time',
+    none: 'No open times that day. Try another day.',
+    error: 'We couldn’t load the open times. Please try again, or call or email us.',
+  },
   statement: 'Your card statement will show the charge as “Rise Concepts”.',
   secure: 'You’ll enter your card on our payment processor’s secure page. We never see your card number.',
   fields: {
     package: 'What you booked',
     choose: 'Choose one',
     bookingDate: 'Date of your booking',
+    /** With pickTimeOnSite. */
+    length: 'Length',
+    day: 'Day',
     name: 'Name on the booking',
     email: 'Email',
     phone: 'Phone',
@@ -77,6 +104,11 @@ export const payCopy = {
     amount: 'Amount',
     card: 'Card',
     reference: 'Reference',
+    /** With pickTimeOnSite: the booked time, and whether it's on the calendar. */
+    booked: 'Booked',
+    bookedAdded: 'You’re booked. A calendar invite is on its way from summit@riseconcepts.com.',
+    bookedPending: 'We’re adding your booking to our calendar now. Your invite from summit@riseconcepts.com will follow shortly.',
+    bookedConflict: 'That time was taken just before your payment went through, so it isn’t booked yet. We’ll contact you today to pick another time or refund your deposit.',
     declinedTitle: 'Your card was declined',
     declinedBody: 'Nothing was charged. You can try again with another card.',
     cancelledTitle: 'Payment cancelled',

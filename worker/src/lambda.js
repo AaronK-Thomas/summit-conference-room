@@ -4,8 +4,9 @@
  * Request and the answer back into what Lambda expects.
  *
  * Settings: settings.json, written into the zip by build-lambda.mjs from wrangler.toml [vars].
- * Keys: the four Lambda environment variables (set-keys.sh), never in the repo or the zip. The same
- * script sets NOTIFY_TO, who gets the paid email (aws.js); without it there is no email.
+ * From the function's encrypted environment, never in the repo or the zip:
+ *   the four iPOSpays keys (set-keys.sh); NOTIFY_TO, who gets the paid email (set-notify.sh); and the
+ *   Google sign-in for the summit@ calendar (google-signin.mjs). Each script keeps the others' values.
  * DEBUG is always off here: iPOSpays' whole answer is never logged on Lambda.
  * There is no per-visitor rate limit on Lambda; the function's reserved concurrency (5) caps it instead.
  */
@@ -13,8 +14,8 @@ import { readFileSync } from 'node:fs';
 import { awsDeps } from './aws.js';
 import { handle, SECRETS } from './index.js';
 
-/** Taken from the environment as well as the four keys. */
-const FROM_ENV = [...SECRETS, 'NOTIFY_TO'];
+/** Taken from the environment; everything else comes from settings.json. */
+export const FROM_ENV = [...SECRETS, 'NOTIFY_TO', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REFRESH_TOKEN'];
 
 /** Kept for the life of the Lambda instance: the iPOSpays sign-in token. */
 const tokenCache = {};
@@ -27,7 +28,7 @@ let aws;
 export async function handler(event) {
   env ??= settings(JSON.parse(readFileSync(new URL('./settings.json', import.meta.url), 'utf8')), process.env);
   aws ??= awsDeps(env).catch((e) => {
-    console.log(`paid email off: ${e instanceof Error ? e.name : 'error'}`);
+    console.log(`store and email off: ${e instanceof Error ? e.name : 'error'}`);
     return {};
   });
   return respond(event, env, {
@@ -40,7 +41,7 @@ export async function handler(event) {
 }
 
 /**
- * The settings from the zip, plus only the four keys and NOTIFY_TO from the environment. DEBUG is forced off.
+ * The settings from the zip, plus only FROM_ENV from the environment. DEBUG is forced off.
  * @param {Record<string, string>} vars @param {Record<string, string | undefined>} processEnv
  */
 export function settings(vars, processEnv) {

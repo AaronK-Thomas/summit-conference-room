@@ -6,6 +6,7 @@ import DayPlan from '../components/DayPlan.astro';
 import PageHead from '../components/PageHead.astro';
 import PayForm from '../components/PayForm.astro';
 import { bookingConnected, copy } from '../content/site';
+import { payments } from '../content/payments';
 
 const t = copy.book;
 // Only secure addresses count; a missing one brings back the "opens soon" panel and its launch-gate marker.
@@ -28,7 +29,7 @@ const connected = bookingConnected();
       <DayPlan label={copy.roomPage.dayLabel} showPrices bookable={connected} />
 
       {
-        connected ? (
+        payments.pickTimeOnSite ? null : connected ? (
           <div class="soon surface-sky" data-reveal>
             <h2>{t.howTitle}</h2>
             <p>{t.howBody}</p>
@@ -45,7 +46,7 @@ const connected = bookingConnected();
           </div>
         )
       }
-      {connected && <PayForm />}
+      {(connected || payments.pickTimeOnSite) && <PayForm />}
     </div>
   </section>
 

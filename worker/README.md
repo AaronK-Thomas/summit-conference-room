@@ -37,36 +37,77 @@ Book page  ── POST /checkout ──▶  summit-pay  ── iPOSpays: sign in
 | File | What it holds |
 |---|---|
 | `src/pay.js` | The rules: prices, validation, the reference, the iPOSpays request, reading the status, the paid email's text |
+| `src/slots.js` | When the room can be booked: hours, lengths, the 30-minute gap, Central time |
 | `src/ipos.js` | The three iPOSpays calls |
-| `src/index.js` | The routes, CORS, the paid email's timing and the log |
+| `src/google.js` | The summit@ calendar: busy times, and adding a paid booking with the renter invited |
+| `src/index.js` | The routes, CORS, the hold, what happens once paid, and the log |
 | `src/lambda.js` | Runs `index.js` on Lambda: turns the function URL's request and answer into standard ones |
-| `src/aws.js` | The paid email on Lambda: DynamoDB for waiting bookings, SES to send |
-| `wrangler.toml` | Settings that aren't secret: deposit %, allowed sites, iPOSpays addresses, the bookings table and sender (its `[vars]`) |
+| `src/aws.js` | On Lambda: the DynamoDB store (waiting bookings and holds) and SES for Rise's email |
+| `wrangler.toml` | Settings that aren't secret: deposit %, allowed sites, iPOSpays addresses, the table, sender and calendar (its `[vars]`) |
 | `build-lambda.mjs` | Builds `dist/summit-pay.zip`: the code plus `settings.json` from `wrangler.toml` |
 | `set-keys.sh` | Sets the four iPOSpays keys on the function, without them showing anywhere |
-| `set-notify.sh` | Sets who gets the paid email (or turns it off), keeping the keys as they are |
+| `set-notify.sh` | Sets who gets Rise's email (or turns it off), keeping everything else |
+| `google-signin.mjs` | Signs the function in to the summit@ calendar, once |
 
-## The paid email
-When a deposit is paid, Rise gets one email: what was booked, the date, the renter's name, email and
-phone, the amount, the card and the reference, so it can be matched to the booking on the
-summit@riseconcepts.com calendar.
+## Booking on the site
+Renters pick a length, a day and an open time on the Book page and pay the deposit in one go. The time is
+booked only once iPOSpays says the deposit is paid.
 
-- **At checkout** the booking details are saved in the DynamoDB table `summit-pay-bookings` under the
-  reference, and iPOSpays is given `/notify?ref=…` to call when the payment finishes.
-- **When "paid" is first seen,** by the renter's return page (`/status`) or by iPOSpays' notice
-  (`/notify`), whichever comes first, the row is marked emailed and SES sends the email from
-  `summit@riseconcepts.com` to `NOTIFY_TO`. A refresh or a second notice sends nothing more. If sending
-  fails, the mark is taken off so the next check tries again.
-- Rows expire 30 days after checkout. The details are never logged; the log says `paid email SUM…: sent`.
-- **It is on only when** `BOOKINGS_TABLE` and `NOTIFY_FROM` (in `wrangler.toml`) and `NOTIFY_TO` (on the
-  function) are all set. Without them nothing is saved, `/notify` isn't served, and iPOSpays isn't asked
-  to notify. Set or change the address with `sh worker/set-notify.sh clandis@riseconcepts.com`, or
-  `sh worker/set-notify.sh off`.
-- **Needs from Brett:** the table, the two SES identities (sender and recipient, each verified by
-  clicking AWS's email), and permission for the function's role to use them. SES stays in its sandbox, so
-  it can only send to verified addresses. riseconcepts.com's DMARC is `p=none`, so no DNS changes.
+1. **Open times** (`GET /slots`) are the room's rules (`src/slots.js`: Monday to Friday, 8:00 a.m. to
+   5:00 p.m. Central, from tomorrow to 90 days ahead, a 30-minute gap between bookings) minus the summit@
+   calendar's busy times and minus times other renters are paying for right now. Anything on the summit@
+   calendar blocks the room: holidays, Rise's own meetings, bookings made any other way.
+2. **Checkout** checks the time again, then **holds it for 30 minutes** while they pay. The hold is one
+   DynamoDB row per half hour, from the start to the end of the gap after it, written in one transaction
+   with conditions, so two renters can never hold overlapping times. A second renter gets "That time was
+   just taken".
+3. **Once paid** (seen by the renter's return page or iPOSpays' notice, whichever is first, and only after
+   asking iPOSpays), the hold is kept to the end of the booking and the booking is **added to the summit@
+   calendar with the renter as a guest**. Google emails them the invite from summit@. Then Rise is emailed.
+   Each step happens once however often "paid" is seen; a step that fails is retried on the next sighting.
+4. **If they never pay,** the hold runs out and nothing is booked. **If they pay after it ran out and the
+   time was taken meanwhile,** nothing is double booked: Rise's email starts "ACTION NEEDED" and the
+   renter's page says Rise will be in touch to move or refund it.
+
+**It is on when** the function has the table (`BOOKINGS_TABLE`), the Google sign-in, and
+`BOOK_ON_SITE = "true"` (`wrangler.toml`); and the site's `payments.pickTimeOnSite`
+(`src/content/payments.ts`) is `true`. The two switches move together (a unit test fails if they
+differ): with only the endpoint's on, the live form would send no time and every checkout would be
+refused. Until then the Book buttons open the Google booking pages as before.
+
+### Google setup (once, as the summit@ manager)
+1. At **https://console.cloud.google.com**, signed in as a riseconcepts.com account, create a project
+   named `summit-pay`.
+2. **APIs & Services → Library →** "Google Calendar API" → **Enable**.
+3. **APIs & Services → OAuth consent screen:** user type **Internal** (only riseconcepts.com accounts can
+   sign in), app name "Summit booking", support email summit@riseconcepts.com. No scopes need adding here.
+4. **APIs & Services → Credentials → Create credentials → OAuth client ID →** type **Web application**,
+   with **Authorized redirect URIs:** `http://localhost:53682/callback` (a Desktop app client works too,
+   with no redirect URI). **Download JSON.** (Done 2026-12-08: project `summit-booking-517116`, client
+   "Summit Booking endpoint".)
+5. In a terminal: `node worker/google-signin.mjs ~/Downloads/client_secret_….json`. Sign in as
+   **summit@riseconcepts.com** and allow access. It checks the calendar can be read and saves the sign-in
+   on the function. Then delete the downloaded file.
+
+Internal apps' sign-ins don't expire on their own. If summit@'s password is changed or access is removed
+in its Google account (Security → Third-party access), run step 5 again.
+
+## Rise's email when a deposit is paid
+One email per paid deposit, from `summit@riseconcepts.com` to `NOTIFY_TO`: what was booked, the day and
+time, the renter's name, email and phone, the amount, the card and the reference. It says whether the
+booking is on the calendar (or "ACTION NEEDED"). Without booking on the site, it says to match it to the
+calendar booking by hand.
+
+- The details wait in the table under the reference (rows expire 30 days after checkout) and are never
+  logged; the log says `paid email SUM…: sent`.
+- **On when** the table, `NOTIFY_FROM` (in `wrangler.toml`) and `NOTIFY_TO` (on the function) are all set.
+  Set or change the address with `sh worker/set-notify.sh <address>`, or `sh worker/set-notify.sh off`.
+- **Needs from Brett:** the table (partition key `pk`, sort key `sk`, TTL on `expiresAt`), the two SES
+  identities (sender and recipient, each verified by clicking AWS's email), and permission for the
+  function's role to use them. SES stays in its sandbox, so it can only send to verified addresses.
+  riseconcepts.com's DMARC is `p=none`, so no DNS changes.
 - Not confirmed yet: iPOSpays' notice (`notifyByPOST` and `postAPI` in the payment request). If it never
-  arrives, the email still goes when the renter comes back to the site.
+  arrives, everything still happens when the renter comes back to the site.
 
 The four keys are **Lambda environment variables**, stored encrypted by AWS. They are never in the
 repo, the zip, `wrangler.toml`, a plan or a note.
@@ -172,6 +213,11 @@ From the repo root, `npm run test:unit` runs them along with the site's:
   settings in `wrangler.toml`.
 - `tests/unit/worker-lambda.test.ts` runs it through the Lambda wrapper: function URL requests in, the
   keys only from the environment, `DEBUG` always off.
+- `tests/unit/worker-slots.test.ts` checks the booking rules: hours, lengths, the gap, tomorrow to 90 days,
+  daylight saving, and (every pair of times) that holds can't overlap.
+- `tests/unit/worker-booking.test.ts` runs booking on the site against stand-ins for the store, Google
+  and iPOSpays: open times, holds and races, paying, the calendar, conflicts, retries.
+- `tests/unit/worker-notify.test.ts` checks Rise's email and the DynamoDB requests.
 - `tests/unit/payments.test.ts` checks that the site and the endpoint agree on prices, deposit and
   reference.
 
