@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const here = new URL('.', import.meta.url).pathname;
+const FILES = ['index.js', 'ipos.js', 'pay.js', 'lambda.js', 'aws.js'];
 const toml = readFileSync(join(here, 'wrangler.toml'), 'utf8');
 const vars = Object.fromEntries(
   [...toml.slice(toml.indexOf('[vars]')).matchAll(/^([A-Z_]+) = "([^"]*)"$/gm)].map((m) => [m[1], m[2]]),
@@ -18,13 +19,13 @@ for (const k of ['IPOSPAYS_TPN', 'IPOSPAYS_API_KEY', 'IPOSPAYS_SECRET_KEY', 'IPO
 
 const stage = mkdtempSync(join(tmpdir(), 'summit-pay-'));
 try {
-  for (const f of ['index.js', 'ipos.js', 'pay.js', 'lambda.js']) cpSync(join(here, 'src', f), join(stage, f));
+  for (const f of FILES) cpSync(join(here, 'src', f), join(stage, f));
   writeFileSync(join(stage, 'settings.json'), `${JSON.stringify(vars, null, 2)}\n`);
   writeFileSync(join(stage, 'package.json'), '{ "type": "module" }\n');
   mkdirSync(join(here, 'dist'), { recursive: true });
   const zip = join(here, 'dist', 'summit-pay.zip');
   rmSync(zip, { force: true });
-  execFileSync('zip', ['-q', '-X', zip, 'index.js', 'ipos.js', 'pay.js', 'lambda.js', 'settings.json', 'package.json'], { cwd: stage });
+  execFileSync('zip', ['-q', '-X', zip, ...FILES, 'settings.json', 'package.json'], { cwd: stage });
   console.log(`Built ${zip}`);
 } finally {
   rmSync(stage, { recursive: true, force: true });

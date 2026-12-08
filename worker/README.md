@@ -30,17 +30,43 @@ Book page  ── POST /checkout ──▶  summit-pay  ── iPOSpays: sign in
 - **`GET /status?ref=SUM…`** answers `paid`, `declined`, `cancelled`, `pending` or `unknown`, with the
   amount, card brand and last four. Only this counts as paid. Anyone can type what iPOSpays adds to the
   return address.
+- **`POST /notify?ref=SUM…`** is iPOSpays telling us a payment finished. Served only while the paid
+  email is on (below). What iPOSpays sends is ignored: the endpoint asks iPOSpays' status itself.
 - Only `https://summit4312.com` and `https://www.summit4312.com` may call it from a browser.
 
 | File | What it holds |
 |---|---|
-| `src/pay.js` | The rules: prices, validation, the reference, the iPOSpays request, reading the status |
+| `src/pay.js` | The rules: prices, validation, the reference, the iPOSpays request, reading the status, the paid email's text |
 | `src/ipos.js` | The three iPOSpays calls |
-| `src/index.js` | The two routes, CORS and the log |
+| `src/index.js` | The routes, CORS, the paid email's timing and the log |
 | `src/lambda.js` | Runs `index.js` on Lambda: turns the function URL's request and answer into standard ones |
-| `wrangler.toml` | Settings that aren't secret: deposit %, allowed sites, iPOSpays addresses (its `[vars]`) |
+| `src/aws.js` | The paid email on Lambda: DynamoDB for waiting bookings, SES to send |
+| `wrangler.toml` | Settings that aren't secret: deposit %, allowed sites, iPOSpays addresses, the bookings table and sender (its `[vars]`) |
 | `build-lambda.mjs` | Builds `dist/summit-pay.zip`: the code plus `settings.json` from `wrangler.toml` |
 | `set-keys.sh` | Sets the four iPOSpays keys on the function, without them showing anywhere |
+| `set-notify.sh` | Sets who gets the paid email (or turns it off), keeping the keys as they are |
+
+## The paid email
+When a deposit is paid, Rise gets one email: what was booked, the date, the renter's name, email and
+phone, the amount, the card and the reference, so it can be matched to the booking on the
+summit@riseconcepts.com calendar.
+
+- **At checkout** the booking details are saved in the DynamoDB table `summit-pay-bookings` under the
+  reference, and iPOSpays is given `/notify?ref=…` to call when the payment finishes.
+- **When "paid" is first seen,** by the renter's return page (`/status`) or by iPOSpays' notice
+  (`/notify`), whichever comes first, the row is marked emailed and SES sends the email from
+  `summit@riseconcepts.com` to `NOTIFY_TO`. A refresh or a second notice sends nothing more. If sending
+  fails, the mark is taken off so the next check tries again.
+- Rows expire 30 days after checkout. The details are never logged; the log says `paid email SUM…: sent`.
+- **It is on only when** `BOOKINGS_TABLE` and `NOTIFY_FROM` (in `wrangler.toml`) and `NOTIFY_TO` (on the
+  function) are all set. Without them nothing is saved, `/notify` isn't served, and iPOSpays isn't asked
+  to notify. Set or change the address with `sh worker/set-notify.sh clandis@riseconcepts.com`, or
+  `sh worker/set-notify.sh off`.
+- **Needs from Brett:** the table, the two SES identities (sender and recipient, each verified by
+  clicking AWS's email), and permission for the function's role to use them. SES stays in its sandbox, so
+  it can only send to verified addresses. riseconcepts.com's DMARC is `p=none`, so no DNS changes.
+- Not confirmed yet: iPOSpays' notice (`notifyByPOST` and `postAPI` in the payment request). If it never
+  arrives, the email still goes when the renter comes back to the site.
 
 The four keys are **Lambda environment variables**, stored encrypted by AWS. They are never in the
 repo, the zip, `wrangler.toml`, a plan or a note.

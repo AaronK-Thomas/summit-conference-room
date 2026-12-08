@@ -4,37 +4,49 @@
  * Request and the answer back into what Lambda expects.
  *
  * Settings: settings.json, written into the zip by build-lambda.mjs from wrangler.toml [vars].
- * Keys: the four Lambda environment variables (set-keys.sh), never in the repo or the zip.
+ * Keys: the four Lambda environment variables (set-keys.sh), never in the repo or the zip. The same
+ * script sets NOTIFY_TO, who gets the paid email (aws.js); without it there is no email.
  * DEBUG is always off here: iPOSpays' whole answer is never logged on Lambda.
  * There is no per-visitor rate limit on Lambda; the function's reserved concurrency (5) caps it instead.
  */
 import { readFileSync } from 'node:fs';
+import { awsDeps } from './aws.js';
 import { handle, SECRETS } from './index.js';
+
+/** Taken from the environment as well as the four keys. */
+const FROM_ENV = [...SECRETS, 'NOTIFY_TO'];
 
 /** Kept for the life of the Lambda instance: the iPOSpays sign-in token. */
 const tokenCache = {};
 /** @type {Record<string, any> | undefined} */
 let env;
+/** @type {Promise<Awaited<ReturnType<typeof awsDeps>>> | undefined} */
+let aws;
 
 /** @param {Record<string, any>} event a function URL event (payload format 2.0) */
 export async function handler(event) {
   env ??= settings(JSON.parse(readFileSync(new URL('./settings.json', import.meta.url), 'utf8')), process.env);
+  aws ??= awsDeps(env).catch((e) => {
+    console.log(`paid email off: ${e instanceof Error ? e.name : 'error'}`);
+    return {};
+  });
   return respond(event, env, {
     fetch: (url, init) => fetch(url, init),
     cache: tokenCache,
     now: () => Date.now(),
     log: (line) => console.log(line),
+    ...(await aws),
   });
 }
 
 /**
- * The settings from the zip, plus only the four keys from the environment. DEBUG is forced off.
+ * The settings from the zip, plus only the four keys and NOTIFY_TO from the environment. DEBUG is forced off.
  * @param {Record<string, string>} vars @param {Record<string, string | undefined>} processEnv
  */
 export function settings(vars, processEnv) {
   /** @type {Record<string, string>} */
   const out = { ...vars, DEBUG: 'false' };
-  for (const k of SECRETS) out[k] = processEnv[k] ?? '';
+  for (const k of FROM_ENV) out[k] = processEnv[k] ?? '';
   return out;
 }
 

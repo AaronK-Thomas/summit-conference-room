@@ -5,11 +5,13 @@
  *                   JSON in → { url, ref, amountCents } out. A plain form post (no script) is answered with
  *                   a redirect to the payment page, or back to the Book page if something is wrong.
  *   GET  /status?ref=SUM...  → { ref, status: paid | declined | cancelled | pending | unknown, amountCents, cardBrand, last4 }
+ *   POST /notify?ref=SUM...  iPOSpays' notice that a payment finished. Only when paid emails are on (Lambda:
+ *                   aws.js). Either this or the renter's /status, whichever first sees "paid", emails Rise once.
  *
  * Only summit4312.com and www.summit4312.com may call it from a browser (ALLOWED_ORIGINS in wrangler.toml).
  */
 import { Ipos, IposError } from './ipos.js';
-import { allowedOrigin, amountCents, hppRequest, newRef, readStatus, REF_PATTERN, validate } from './pay.js';
+import { allowedOrigin, amountCents, bookingDetails, hppRequest, newRef, paidEmail, readStatus, REF_PATTERN, validate } from './pay.js';
 
 /** The secrets set with `wrangler secret put`. Never in the repo. */
 export const SECRETS = ['IPOSPAYS_TPN', 'IPOSPAYS_API_KEY', 'IPOSPAYS_SECRET_KEY', 'IPOSPAYS_ECOM_TOKEN'];
@@ -34,7 +36,18 @@ export default {
 };
 
 /**
- * @typedef {{ fetch: import('./ipos.js').Fetch, cache: import('./ipos.js').TokenCache, now: () => number, log: (line: string) => void }} Deps
+ * @typedef {ReturnType<typeof bookingDetails>} Booking
+ * @typedef {{
+ *   save: (ref: string, booking: Booking) => Promise<void>,
+ *   isWaiting: (ref: string) => Promise<boolean>,
+ *   claim: (ref: string) => Promise<Booking | null>,
+ *   release: (ref: string) => Promise<void>,
+ * }} Bookings where booking details wait until the deposit is paid (DynamoDB on Lambda). claim() marks the
+ *   row emailed and returns it only the first time, so each payment is emailed once.
+ * @typedef {{
+ *   fetch: import('./ipos.js').Fetch, cache: import('./ipos.js').TokenCache, now: () => number, log: (line: string) => void,
+ *   bookings?: Bookings, sendEmail?: (subject: string, text: string) => Promise<void>,
+ * }} Deps bookings and sendEmail turn on the paid email; without them (Cloudflare, most tests) there is none.
  */
 
 /**
@@ -71,6 +84,10 @@ export async function handle(request, env, deps) {
   if (request.method === 'GET' && route === '/status') {
     if (!(await withinLimit(ctx, ctx.env.STATUS_LIMIT))) return json(ctx, 429, { error: 'too_many' });
     return status(ctx, url.searchParams.get('ref') ?? '');
+  }
+  if ((request.method === 'POST' || request.method === 'GET') && route === '/notify' && emailsOn(ctx)) {
+    if (!(await withinLimit(ctx, ctx.env.STATUS_LIMIT))) return json(ctx, 429, { error: 'too_many' });
+    return notify(ctx, url.searchParams.get('ref') ?? '');
   }
   return json(ctx, 404, { error: 'not_found' });
 }
@@ -124,10 +141,22 @@ async function checkout(ctx, request) {
   const amount = amountCents(v.package, percent);
   const ref = newRef(today);
 
+  // For the paid email: keep the details under the reference first, so iPOSpays' notice can't arrive
+  // before them. If that fails, the renter can still pay; there is just no email for this one.
+  let notifyUrl;
+  if (emailsOn(ctx)) {
+    try {
+      await /** @type {Bookings} */ (ctx.deps.bookings).save(ref, bookingDetails(v, amount));
+      notifyUrl = `${new URL(request.url).origin}/notify?ref=${ref}`;
+    } catch (e) {
+      log(ctx, `checkout ${ref}: booking not saved, no paid email for it: ${errorName(e)}`);
+    }
+  }
+
   let pageUrl;
   try {
     assertConfigured(ctx.env);
-    const body = hppRequest(v, ref, amount, { tpn: ctx.env.IPOSPAYS_TPN, siteUrl: ctx.env.SITE_URL, depositPercent: percent });
+    const body = hppRequest(v, ref, amount, { tpn: ctx.env.IPOSPAYS_TPN, siteUrl: ctx.env.SITE_URL, depositPercent: percent, notifyUrl });
     pageUrl = await new Ipos(ctx.env, ctx.deps).createPaymentPage(body);
   } catch (e) {
     log(ctx, `checkout ${ref} ${v.package} ${amount}c: ${forLog(ctx, e)}`);
@@ -152,7 +181,61 @@ async function status(ctx, ref) {
     return json(ctx, 502, { error: 'status', ...debug(ctx, e) });
   }
   log(ctx, `status ${ref}: ${result.status}`);
+  if (result.status === 'paid') await emailPaid(ctx, ref, result);
   return json(ctx, 200, { ref, ...result });
+}
+
+/** Paid emails are on when the endpoint has somewhere to keep bookings and a way to send email. */
+const emailsOn = (/** @type {Ctx} */ ctx) => Boolean(ctx.deps.bookings && ctx.deps.sendEmail);
+
+/**
+ * iPOSpays' notice that a payment finished (postAPI). What it sends is never trusted: only a reference we
+ * are still waiting on is looked up, and the email goes out only if iPOSpays' own status says paid. The
+ * answer is the same either way, so it tells a caller nothing.
+ * @param {Ctx} ctx @param {string} ref
+ */
+async function notify(ctx, ref) {
+  if (!REF_PATTERN.test(ref)) return json(ctx, 400, { error: 'ref' });
+  try {
+    if (await /** @type {Bookings} */ (ctx.deps.bookings).isWaiting(ref)) {
+      assertConfigured(ctx.env);
+      const result = readStatus(await new Ipos(ctx.env, ctx.deps).queryStatus(ref));
+      log(ctx, `notify ${ref}: ${result.status}`);
+      if (result.status === 'paid') await emailPaid(ctx, ref, result);
+    }
+  } catch (e) {
+    log(ctx, `notify ${ref}: ${forLog(ctx, e)}`);
+  }
+  return json(ctx, 200, { received: true });
+}
+
+/**
+ * Emails Rise once per paid deposit. claim() lets only the first caller through (the renter's return and
+ * iPOSpays' notice can both see "paid"). If sending fails, the claim is let go so the next one retries.
+ * Never fails the request it rides on.
+ * @param {Ctx} ctx @param {string} ref @param {ReturnType<typeof readStatus>} result
+ */
+async function emailPaid(ctx, ref, result) {
+  if (!emailsOn(ctx)) return;
+  const bookings = /** @type {Bookings} */ (ctx.deps.bookings);
+  let booking = null;
+  try {
+    booking = await bookings.claim(ref);
+    if (!booking) return;
+    const { subject, text } = paidEmail(ref, booking, result);
+    await /** @type {NonNullable<Deps['sendEmail']>} */ (ctx.deps.sendEmail)(subject, text);
+    log(ctx, `paid email ${ref}: sent`);
+  } catch (e) {
+    log(ctx, `paid email ${ref}: not sent: ${errorName(e)}`);
+    if (booking) await bookings.release(ref).catch(() => {});
+  }
+}
+
+/** An error's name and AWS code only: AWS messages can repeat what was sent (the renter's details). */
+function errorName(/** @type {unknown} */ e) {
+  if (!(e instanceof Error)) return 'error';
+  const code = /** @type {{ Code?: unknown, code?: unknown }} */ (e).Code ?? /** @type {{ code?: unknown }} */ (e).code;
+  return [e.name, typeof code === 'string' ? code : ''].filter(Boolean).join(' ').replace(/[^A-Za-z0-9_ .-]/g, '').slice(0, 80);
 }
 
 /** Names (never values) of any secret that hasn't been set, so setup mistakes say what is missing. */

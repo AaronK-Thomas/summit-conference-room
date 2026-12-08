@@ -39,7 +39,9 @@ export const paymentPages = ['/payment/complete/', '/payment/failed/', '/payment
 export const REF_PATTERN = /SUM\d{8}[A-Z0-9]{9}/;
 
 export const payCopy = {
-  title: 'Pay your deposit',
+  title: 'Step 2: Pay your deposit',
+  /** Rise matches each payment to its calendar booking by these (the paid email, worker/src/aws.js). */
+  sameDetails: 'Use the same name and email you booked with, so we can match your payment to your booking.',
   /** Christi's draft policy sets the deposit, so the sentence stays a placeholder with it. */
   lede: tbd('Once you’ve picked your time on the booking calendar, pay the 10% deposit here to hold it.') as CopyText,
   statement: 'Your card statement will show the charge as “Rise Concepts”.',

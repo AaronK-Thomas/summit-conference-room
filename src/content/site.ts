@@ -254,8 +254,8 @@ export const copy = {
     /** Its accessible name, so every Book button says what it books. */
     rowName: (what: string) => `Book ${what}`,
     /** Under the price list once online booking is connected. */
-    howTitle: 'Picking a time',
-    howBody: 'Each Book button opens our booking calendar for that length. Choose an open time, tell us about your group, and you’ll get a confirmation email with a calendar invite.',
+    howTitle: 'Step 1: Pick a time',
+    howBody: 'Each Book button opens our booking calendar for that length. Choose an open time and tell us about your group, and you’ll get a confirmation email with a calendar invite. Then pay your deposit below.',
     questions: 'Questions first? Call or email us.',
     priceToCome: 'Price to come',
     policyTitle: 'Before you book',

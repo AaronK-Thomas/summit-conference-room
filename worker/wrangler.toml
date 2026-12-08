@@ -45,5 +45,10 @@ IPOSPAYS_AUTH_URL = "https://auth.ipospays.com/v1/authenticate-token"
 IPOSPAYS_PAYMENT_URL = "https://payment.ipospays.com/api/v3/external-payment-transaction"
 IPOSPAYS_QUERY_URL = "https://api.ipospays.com/v1/queryPaymentStatus"
 
+# The email to Rise when a deposit is paid (AWS Lambda only: src/aws.js). Bookings wait in this DynamoDB
+# table, and SES sends from this address. Who it goes to (NOTIFY_TO) is set with set-keys.sh, not here.
+BOOKINGS_TABLE = "summit-pay-bookings"
+NOTIFY_FROM = "summit@riseconcepts.com"
+
 # "true" only while setting up: an error answer then includes iPOSpays' exact message. Back to "false" after.
 DEBUG = "false"

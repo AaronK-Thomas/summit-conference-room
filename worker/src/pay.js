@@ -153,7 +153,8 @@ export function streetNo(street) {
  * @param {Record<string, string>} v the cleaned fields from validate()
  * @param {string} ref
  * @param {number} cents
- * @param {{ tpn: string, siteUrl: string, depositPercent: number }} config
+ * @param {{ tpn: string, siteUrl: string, depositPercent: number, notifyUrl?: string }} config notifyUrl:
+ *   where iPOSpays tells us a payment finished (POST /notify on this endpoint), only when paid emails are on.
  */
 export function hppRequest(v, ref, cents, config) {
   const site = config.siteUrl.replace(/\/+$/, '');
@@ -176,6 +177,7 @@ export function hppRequest(v, ref, cents, config) {
       returnUrl: back('complete'),
       failureUrl: back('failed'),
       cancelUrl: back('cancelled'),
+      ...(config.notifyUrl ? { notifyByPOST: true, postAPI: config.notifyUrl } : {}),
     },
     preferences: {
       integrationType: 1,
@@ -282,4 +284,49 @@ function cents(v) {
 function clean(s) {
   const t = s.replace(/[^A-Za-z ]/g, '').trim();
   return t === '' ? null : t.slice(0, 30);
+}
+
+/**
+ * The booking details kept until the deposit is paid, for the email to Rise. Only what the email needs.
+ * @param {Record<string, string>} v the cleaned fields from validate() @param {number} amount cents charged
+ */
+export function bookingDetails(v, amount) {
+  return { package: v.package, bookingDate: v.bookingDate, name: v.name, email: v.email, phone: v.phone, amountCents: amount };
+}
+
+/** @param {number} c */
+const dollars = (c) => `$${Math.floor(c / 100)}.${String(c % 100).padStart(2, '0')}`;
+
+/**
+ * The email to Rise when a deposit is paid. Plain text. Line breaks are taken out of every value.
+ * @param {string} ref
+ * @param {{ package: string, bookingDate: string, name: string, email: string, phone: string, amountCents: number }} b
+ * @param {{ amountCents: number | null, cardBrand: string | null, last4: string | null }} paid what iPOSpays reported
+ */
+export function paidEmail(ref, b, paid) {
+  const one = (/** @type {unknown} */ x) => String(x ?? '').replace(/[\r\n\t]+/g, ' ').trim();
+  const pkg = isPackage(b.package) ? PRICES[/** @type {keyof PRICES} */ (b.package)] : null;
+  const d = new Date(dateMs(one(b.bookingDate)) ?? 0);
+  const day = `${DAYS[d.getUTCDay()]} ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+  const amount = paid.amountCents ?? b.amountCents;
+  const card = paid.cardBrand || paid.last4 ? `${paid.cardBrand ?? 'Card'}${paid.last4 ? ` ending ${paid.last4}` : ''}` : 'not given';
+  const what = pkg ? pkg.label : one(b.package);
+  return {
+    subject: one(`Deposit paid: ${what}, ${day} (${one(b.name)})`).slice(0, 200),
+    text: [
+      'A deposit was paid on summit4312.com.',
+      '',
+      `Booked:     ${what} on ${day}`,
+      `Name:       ${one(b.name)}`,
+      `Email:      ${one(b.email)}`,
+      `Phone:      ${one(b.phone)}`,
+      '',
+      `Paid:       ${dollars(amount)}${pkg ? ` (deposit on ${dollars(pkg.cents)})` : ''}`,
+      `Card:       ${card}`,
+      `Reference:  ${ref}`,
+      '',
+      'Match it to their booking on the summit@riseconcepts.com calendar. The payment is in the iPOSpays',
+      'portal under the reference above.',
+    ].join('\n'),
+  };
 }

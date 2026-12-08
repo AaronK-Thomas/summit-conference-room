@@ -17,7 +17,7 @@ const f = t.fields;
 
 <div class="pay surface-sky" id="pay" data-reveal>
   <h2>{t.title}</h2>
-  <p><Copy value={t.lede} /></p>
+  <p><Copy value={t.lede} /> {t.sameDetails}</p>
   <p class="pay__note">{t.secure} {t.statement}</p>
 
   <form class="pay__form" method="post" action={`${payments.endpoint}/checkout`} data-pay-form novalidate>
