@@ -3,11 +3,16 @@
  * The page a renter lands on after the card page when the payment did not go through (failed or
  * cancelled). Nothing here is checked with iPOSpays: both say nothing was charged, which is true for
  * either. The reference, when the address carries one, is shown so a call to Rise can find it.
+ *
+ * With booking on the site, the page also tells the endpoint the renter is back without paying
+ * (POST /release), so the time they held is free for "Try again" at once instead of in 30 minutes. The
+ * endpoint asks iPOSpays first and never lets go of a paid booking. "Try again" opens the Book form
+ * filled in with what they typed (PayForm.astro).
  */
 import Base from '../layouts/Base.astro';
 import ContactList from './ContactList.astro';
 import PageHead from './PageHead.astro';
-import { payCopy, REF_PATTERN } from '../content/payments';
+import { payCopy, payments, REF_PATTERN } from '../content/payments';
 
 interface Props {
   title: string;
@@ -30,12 +35,14 @@ const r = payCopy.result;
   </section>
 </Base>
 
-<script define:vars={{ pattern: REF_PATTERN.source }}>
+<script define:vars={{ pattern: REF_PATTERN.source, endpoint: payments.endpoint, release: payments.pickTimeOnSite }}>
   // iPOSpays adds its own "?..." to our address, so the reference is found by its shape, not by position.
   const ref = (location.search.match(new RegExp(pattern)) || [])[0];
   if (ref) {
     document.querySelector('[data-ref]').textContent = ref;
     document.querySelector('[data-ref-line]').hidden = false;
+    // Nothing on the page waits for this; if it fails, the hold still runs out by itself.
+    if (release) fetch(`${endpoint}/release?ref=${encodeURIComponent(ref)}`, { method: 'POST', keepalive: true }).catch(() => {});
   }
 </script>
 

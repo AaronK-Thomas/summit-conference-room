@@ -3,11 +3,15 @@
  * Where iPOSpays sends a renter after paying. What the address says (iPOSpays adds responseCode and
  * more to it) can be typed by anyone, so this page never believes it: it asks the endpoint, which asks
  * iPOSpays (queryPaymentStatus), and shows only that answer.
+ *
+ * Renters often get here a moment before iPOSpays has settled the payment, so "still processing" (or a
+ * failed check) is asked again by itself every few seconds for about half a minute before the page asks
+ * them to check again.
  */
 import Base from '../../layouts/Base.astro';
 import ContactList from '../../components/ContactList.astro';
 import PageHead from '../../components/PageHead.astro';
-import { payCopy, payments, REF_PATTERN } from '../../content/payments';
+import { DRAFT_KEY, payCopy, payments, REF_PATTERN } from '../../content/payments';
 
 const r = payCopy.result;
 ---
@@ -27,12 +31,15 @@ const r = payCopy.result;
       <div class="actions" data-try-again hidden>
         <a class="button button--primary" href="/book/#pay">{r.tryAgain}</a>
       </div>
+      <div class="actions" data-check-again hidden>
+        <button class="button button--primary" type="button">{r.checkAgain}</button>
+      </div>
       <ContactList />
     </div>
   </section>
 </Base>
 
-<script define:vars={{ endpoint: payments.endpoint, pattern: REF_PATTERN.source, r }}>
+<script define:vars={{ endpoint: payments.endpoint, pattern: REF_PATTERN.source, r, draftKey: DRAFT_KEY }}>
   const title = document.querySelector('main h1');
   const body = document.querySelector('[data-result-body]');
   const facts = document.querySelector('[data-result-facts]');
@@ -43,26 +50,42 @@ const r = payCopy.result;
     row.hidden = false;
     facts.hidden = false;
   };
-  const show = (heading, text, retry = false) => {
+  const checkAgain = document.querySelector('[data-check-again]');
+  const show = (heading, text, retry = false, again = false) => {
     title.textContent = heading;
     document.title = `${heading} · Summit by Rise`;
     body.textContent = text;
     document.querySelector('[data-try-again]').hidden = !retry;
+    checkAgain.hidden = !again;
   };
+  // How often, and how many times, a payment that isn't settled yet is asked about again by itself.
+  const WAIT_MS = 4000;
+  const TRIES = 8;
 
   // iPOSpays adds its own "?..." to our address, so the reference is found by its shape, not by position.
   const ref = (location.search.match(new RegExp(pattern)) || [])[0];
   const money = (cents) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 
-  async function check() {
+  async function check(tries = TRIES) {
     if (!ref) return show(r.unknownTitle, r.noRef);
     fact('reference', ref);
+    const later = (heading, text) => {
+      if (tries > 1) {
+        show(heading, r.pendingWaiting);
+        setTimeout(() => check(tries - 1), WAIT_MS);
+      } else show(heading, text, false, true);
+    };
     try {
       const res = await fetch(`${endpoint}/status?ref=${encodeURIComponent(ref)}`);
       const s = await res.json();
       if (!res.ok) throw new Error(String(res.status));
       if (s.status === 'paid') {
+        try {
+          sessionStorage.removeItem(draftKey);
+        } catch {
+          // nothing kept
+        }
         // Booked on the site: the time, and whether it made the calendar.
         const b = s.booking;
         const placed = { added: r.bookedAdded, conflict: r.bookedConflict, pending: r.bookedPending }[b?.placed];
@@ -80,12 +103,16 @@ const r = payCopy.result;
         if (s.last4) fact('card', `${s.cardBrand ?? 'Card'} ending in ${s.last4}`);
       } else if (s.status === 'declined') show(r.declinedTitle, r.declinedBody, true);
       else if (s.status === 'cancelled') show(r.cancelledTitle, r.cancelledBody, true);
-      else if (s.status === 'pending') show(r.pendingTitle, r.pendingBody);
+      else if (s.status === 'pending') later(r.pendingTitle, r.pendingBody);
       else show(r.unknownTitle, r.unknownBody);
     } catch {
-      show(r.unknownTitle, r.unknownBody);
+      later(r.unknownTitle, r.unknownBody);
     }
   }
+  checkAgain.querySelector('button').addEventListener('click', () => {
+    show(r.checking, '');
+    check();
+  });
   check();
 </script>
 

@@ -45,6 +45,12 @@ export const depositCents = (priceCents: number, percent = payments.depositPerce
  */
 export const paymentPages = ['/payment/complete/', '/payment/failed/', '/payment/cancelled/'];
 
+/**
+ * Where the Book form keeps what the renter typed while they're on the card page (sessionStorage, this
+ * tab only), so "Try again" starts filled in. Never card details: the form has none. The paid page clears it.
+ */
+export const DRAFT_KEY = 'summit-pay-draft';
+
 /** A payment reference as the endpoint makes them: SUM, the date, 9 capitals and digits. */
 export const REF_PATTERN = /SUM\d{8}[A-Z0-9]{9}/;
 
@@ -115,6 +121,9 @@ export const payCopy = {
     cancelledBody: 'Nothing was charged. You can pay whenever you’re ready.',
     pendingTitle: 'Your payment is still processing',
     pendingBody: 'This can take a minute. Please don’t pay again. Refresh this page shortly, or call or email us with your reference.',
+    /** While the page checks again by itself (complete.astro), before it falls back to pendingBody. */
+    pendingWaiting: 'This can take a minute. Please don’t pay again or leave this page; it will update by itself.',
+    checkAgain: 'Check again',
     unknownTitle: 'We couldn’t confirm your payment yet',
     unknownBody: 'Please don’t pay again. Call or email us with your reference and we’ll check it for you.',
     noRef: 'This page needs a payment reference. If you just paid, call or email us and we’ll check it for you.',

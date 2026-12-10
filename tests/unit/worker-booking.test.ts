@@ -189,3 +189,57 @@ test('a plain form post that loses the race goes back to the Book page with ?pay
   assert.equal(res.status, 303);
   assert.equal(res.headers.get('Location'), 'https://summit4312.com/book/?pay=taken#pay');
 });
+
+test('declined: the renter can try the same time again at once, not 30 minutes later', async () => {
+  const s = setup({ calendar: true });
+  const { ref } = await (await s.call('POST', '/checkout', body('09:00'))).json();
+  s.ipos.setOutcome('declined');
+  const st = await (await s.call('GET', `/status?ref=${ref}`)).json();
+  assert.equal(st.status, 'declined');
+  const { times } = await (await s.call('GET', `/slots?package=hour-2&date=${day}`)).json();
+  assert.ok(times.includes('09:00'), 'their time is open again');
+  assert.equal((await s.call('POST', '/checkout', body('09:00'))).status, 200, 'a retry is not refused as taken');
+  noPii(s.logs);
+});
+
+test('back on the failed or cancelled page: /release asks iPOSpays, then lets the time go', async () => {
+  for (const outcome of ['cancelled', 'pending'] as const) {
+    const s = setup({ calendar: true });
+    const { ref } = await (await s.call('POST', '/checkout', body('09:00'))).json();
+    s.ipos.setOutcome(outcome);
+    const queries = s.ipos.seen.queries;
+    const res = await s.call('POST', `/release?ref=${ref}`, '');
+    assert.deepEqual(await res.json(), { released: true }, outcome);
+    assert.equal(s.ipos.seen.queries, queries + 1, 'iPOSpays was asked first');
+    assert.equal((await s.call('POST', '/checkout', body('09:00'))).status, 200, outcome);
+    noPii(s.logs);
+  }
+});
+
+test('/release never lets go of a paid booking: it books it instead', async () => {
+  const s = setup({ calendar: true });
+  const { ref } = await (await s.call('POST', '/checkout', body('09:00'))).json();
+  s.ipos.setPaid(true);
+  assert.deepEqual(await (await s.call('POST', `/release?ref=${ref}`, '')).json(), { released: false });
+  assert.equal(s.google.events.length, 1, 'booked on the calendar');
+  assert.equal(s.sent.length, 1, 'Rise emailed');
+  assert.equal((await s.call('POST', '/checkout', body('09:00'))).status, 409, 'still theirs');
+  // And after it is placed, a later /release does nothing.
+  assert.deepEqual(await (await s.call('POST', `/release?ref=${ref}`, '')).json(), { released: false });
+  assert.equal((await s.call('POST', '/checkout', body('09:00'))).status, 409);
+});
+
+test("/release only lets go of that reference's own time, and only from our site", async () => {
+  const s = setup({ calendar: true });
+  const { ref } = await (await s.call('POST', '/checkout', body('09:00'))).json();
+  assert.equal((await s.call('POST', `/release?ref=${ref}`, '', 'https://evil.example')).status, 403);
+  assert.equal((await s.call('POST', `/release?ref=${ref}`, '', '')).status, 403);
+  assert.equal((await s.call('POST', '/release?ref=nope', '')).status, 400);
+  assert.deepEqual(await (await s.call('POST', '/release?ref=SUM20261210ABCDEFGHJ', '')).json(), { released: false }, 'unknown reference');
+  assert.equal((await s.call('POST', '/checkout', body('10:00'))).status, 409, 'the real hold is untouched');
+});
+
+test('/release is not served without a store', async () => {
+  const s = setup({ store: false });
+  assert.equal((await s.call('POST', '/release?ref=SUM20261210ABCDEFGHJ', '')).status, 404);
+});

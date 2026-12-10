@@ -552,6 +552,9 @@ test.describe('paying online', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Payment received');
     await expect(page.getByText('$8.00')).toBeVisible();
     await expect(page.getByText('VISA ending in 1111')).toBeVisible();
+    // Nothing on a paid page invites a second payment.
+    await expect(page.getByRole('link', { name: 'Try again' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Check again' })).toBeHidden();
   });
 
   test('a faked "approved" in the address is not believed', async ({ page }) => {
@@ -579,6 +582,77 @@ test.describe('paying online', () => {
       await expect(page.getByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/book/#pay');
     });
   }
+
+  test('still processing: the page checks again by itself and shows the payment once it settles', async ({ page }) => {
+    let asked = 0;
+    await page.route(`${payments.endpoint}/status?ref=${REF}`, (route) =>
+      route.fulfill({ json: ++asked < 3 ? { ref: REF, status: 'pending' } : { ref: REF, status: 'paid', amountCents: 800 } }),
+    );
+    await page.clock.install();
+    await page.goto(`/payment/complete/?ref=${REF}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your payment is still processing');
+    await expect(page.getByText('it will update by itself')).toBeVisible();
+    for (const n of [1, 2]) {
+      await expect.poll(() => asked).toBe(n);
+      await page.clock.runFor(4_000);
+    }
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Payment received');
+    expect(asked).toBe(3);
+  });
+
+  test('still processing after half a minute: it stops asking and offers Check again', async ({ page }) => {
+    let asked = 0;
+    await page.route(`${payments.endpoint}/status?ref=${REF}`, (route) => {
+      asked++;
+      return route.fulfill({ json: { ref: REF, status: 'pending' } });
+    });
+    await page.clock.install();
+    await page.goto(`/payment/complete/?ref=${REF}`);
+    // One check at a time: each waits for the answer before it sets the next timer.
+    for (let n = 1; n < 8; n++) {
+      await expect.poll(() => asked).toBe(n);
+      await expect(page.getByRole('button', { name: 'Check again' })).toBeHidden();
+      await page.clock.runFor(4_000);
+    }
+    await expect(page.getByRole('button', { name: 'Check again' })).toBeVisible();
+    await expect(page.getByText('Refresh this page shortly')).toBeVisible();
+    const before = asked;
+    expect(before).toBe(8);
+    await page.clock.runFor(60_000);
+    expect(asked).toBe(before);
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await expect.poll(() => asked).toBe(before + 1);
+  });
+
+  test('"Try again" after a payment that didn\'t go through brings back a filled-in form; a paid one clears it', async ({ page }) => {
+    await page.route(`${payments.endpoint}/checkout`, (route) => route.fulfill({ json: { url: 'https://payment.ipospays.com/hpp?t=abc' } }));
+    await page.route('https://payment.ipospays.com/**', (route) => route.fulfill({ body: '<title>iPOSpays</title>' }));
+    let released = 0;
+    await page.route(`${payments.endpoint}/release?**`, (route) => {
+      released++;
+      return route.fulfill({ json: { released: true } });
+    });
+    await page.goto('/book/');
+    await fill(page);
+    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    await expect(page).toHaveURL(/ipospays\.com/);
+
+    await page.goto(`/payment/cancelled/?ref=${REF}`);
+    await page.getByRole('link', { name: 'Try again' }).click();
+    await expect(lengthField(page)).toHaveValue('hour-2');
+    await expect(page.getByText('Due now:')).toHaveText(/Due now:\s*\$8$/);
+    await expect(page.getByLabel('Name on the booking')).toHaveValue('Pat Renter');
+    await expect(page.getByLabel('Email')).toHaveValue('pat@example.com');
+    await expect(page.getByLabel('Billing ZIP code')).toHaveValue('73118');
+    // The hold is let go only when times are picked on the site; otherwise there is none to let go.
+    expect(released).toBe(payments.pickTimeOnSite ? 1 : 0);
+
+    await page.route(`${payments.endpoint}/status?ref=${REF}`, (route) => route.fulfill({ json: { ref: REF, status: 'paid', amountCents: 800 } }));
+    await page.goto(`/payment/complete/?ref=${REF}`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Payment received');
+    await page.goto('/book/');
+    await expect(page.getByLabel('Name on the booking')).toHaveValue('');
+  });
 
   for (const path of paymentPages) {
     test(`${path} has no axe violations and is never indexed`, async ({ page }) => {

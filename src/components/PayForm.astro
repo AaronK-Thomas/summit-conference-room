@@ -6,10 +6,15 @@
  * the payment page (or back here with ?pay=check or ?pay=error). With the script, the same post goes
  * as JSON, field errors show beside their fields, and the renter is sent on only to an https
  * ipospays.com address.
+ *
+ * What the renter typed (never anything about the card, which this form doesn't have) is kept in the
+ * tab's sessionStorage when they go to pay, so "Try again" after a declined or cancelled payment brings
+ * them back to a filled-in form. It goes when the tab closes, is never sent anywhere, and the paid page
+ * clears it (DRAFT_KEY in src/content/payments.ts).
  */
 import Copy from './Copy.astro';
 import { formatMoney } from '../lib/money';
-import { depositCents, packages, payCopy, payments } from '../content/payments';
+import { depositCents, DRAFT_KEY, packages, payCopy, payments } from '../content/payments';
 import { clock, LENGTHS, startsFor } from '../../worker/src/slots.js';
 
 const t = payCopy;
@@ -133,6 +138,7 @@ const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k,
       time: t.time,
     },
     minutesOf,
+    draftKey: DRAFT_KEY,
   }}
 >
   const form = document.querySelector('[data-pay-form]');
@@ -200,7 +206,7 @@ const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k,
     return `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
   };
   let timesAsked = 0;
-  const loadTimes = async () => {
+  const loadTimes = async (want = '') => {
     if (!timeSelect) return;
     const pkg = packageSelect.value;
     const date = dateInput.value;
@@ -222,6 +228,7 @@ const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k,
         ...body.times.map((t) => new Option(`${clock(t)} to ${clock(endOf(pkg, t))}`, t)),
       );
       timeSelect.disabled = false;
+      if (want && body.times.includes(want)) timeSelect.value = want;
     } catch {
       if (asked === timesAsked) only(copy.time.error);
     }
@@ -248,9 +255,29 @@ const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k,
     }
     return true;
   };
+  // Back from the card page without paying ("Try again"): the details they typed, from this tab only.
+  const fields = ['package', 'bookingDate', 'startTime', 'name', 'email', 'phone', 'street', 'zip'];
+  let draft = {};
+  try {
+    draft = JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') ?? {};
+  } catch {
+    draft = {};
+  }
+  for (const name of fields) {
+    const input = form.elements.namedItem(name);
+    const value = typeof draft[name] === 'string' ? draft[name] : '';
+    if (!input || !value || name === 'startTime') continue;
+    if (input instanceof HTMLSelectElement && ![...input.options].some((o) => o.value === value)) continue;
+    input.value = value;
+  }
+  // The date only if it can still be chosen.
+  if (dateInput.value && ((dateInput.min && dateInput.value < dateInput.min) || (dateInput.max && dateInput.value > dateInput.max))) {
+    dateInput.value = '';
+  }
   pick(new URLSearchParams(location.search).get('package') ?? '', false);
   updateDue();
-  loadTimes();
+  // The time they had, if it is still open (their own hold was let go by the failed or cancelled page).
+  loadTimes(packageSelect.value === draft.package && dateInput.value === draft.bookingDate ? (draft.startTime ?? '') : '');
   for (const link of document.querySelectorAll('a[data-package]')) {
     link.addEventListener('click', (event) => {
       if (!pick(link.dataset.package, true)) return;
@@ -280,11 +307,17 @@ const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k,
     showAlert('');
     submit.disabled = true;
     submit.textContent = copy.working;
+    const details = Object.fromEntries(new FormData(form));
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(details));
+    } catch {
+      // Private browsing or storage full: "Try again" just starts with an empty form.
+    }
     try {
       const res = await fetch(`${endpoint}/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        body: JSON.stringify(details),
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok && isPaymentPage(body.url)) {

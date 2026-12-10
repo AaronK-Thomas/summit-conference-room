@@ -294,7 +294,7 @@ export const copy = {
         {
           title: 'Booking and payment',
           body: tbd(
-            'Booking online holds your space. A 10% deposit is due to reserve it, and we email you an invoice for it after you book. The remaining balance will be invoiced after your reservation is confirmed.',
+            'Booking online holds your space. A 10% deposit, paid online when you book, reserves it. The remaining balance will be invoiced after your reservation is confirmed.',
           ),
         },
         {

@@ -68,6 +68,10 @@ booked only once iPOSpays says the deposit is paid.
 4. **If they never pay,** the hold runs out and nothing is booked. **If they pay after it ran out and the
    time was taken meanwhile,** nothing is double booked: Rise's email starts "ACTION NEEDED" and the
    renter's page says Rise will be in touch to move or refund it.
+5. **If the card is declined or they cancel,** their time is let go at once, not after 30 minutes, so
+   "Try again" can take the same time: when `/status` hears declined or cancelled, and when the failed or
+   cancelled page calls `POST /release?ref=…`. `/release` asks iPOSpays first; a payment that did go
+   through is booked instead, and a booking already on the calendar is never let go.
 
 **It is on when** the function has the table (`BOOKINGS_TABLE`), the Google sign-in, and
 `BOOK_ON_SITE = "true"` (`wrangler.toml`); and the site's `payments.pickTimeOnSite`

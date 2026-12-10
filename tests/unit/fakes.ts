@@ -99,10 +99,11 @@ export function fakeGoogle() {
   return { events, state, fetch, block };
 }
 
-/** iPOSpays: sign in, payment page, status (paid or pending). */
+/** iPOSpays: sign in, payment page, status (paid, pending, declined or cancelled). */
 export function fakeIpos(env: Record<string, string>) {
   const seen = { hpp: null as any, queries: 0, failPage: false };
   let paid = false;
+  let outcome: 'pending' | 'declined' | 'cancelled' = 'pending';
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
   const fetch = async (url: string, init: RequestInit) => {
     if (url === env.IPOSPAYS_AUTH_URL) return reply(200, { responseCode: '00', token: 'jwt' });
@@ -114,11 +115,15 @@ export function fakeIpos(env: Record<string, string>) {
       seen.queries++;
       return paid
         ? reply(200, { iposHPResponse: { responseCode: '200', responseMessage: 'Approved', totalAmount: '800', cardType: 'VISA', cardLast4Digit: '1111' } })
-        : reply(200, { status: 'Pending', data: {} });
+        : outcome === 'declined'
+          ? reply(200, { iposHPResponse: { responseCode: '400', responseMessage: 'Declined' } })
+          : outcome === 'cancelled'
+            ? reply(200, { iposHPResponse: { responseCode: '401', responseMessage: 'Cancelled by user' } })
+            : reply(200, { status: 'Pending', data: {} });
     }
     return null;
   };
-  return { seen, fetch, setPaid: (p: boolean) => (paid = p) };
+  return { seen, fetch, setPaid: (p: boolean) => (paid = p), setOutcome: (o: typeof outcome) => (outcome = o) };
 }
 
 /** The whole endpoint wired to the stand-ins. */

@@ -10,6 +10,9 @@
  *   GET  /status?ref=SUM...  → { ref, status: paid | declined | cancelled | pending | unknown, amountCents,
  *                   cardBrand, last4, booking? }
  *   POST /notify?ref=SUM...  iPOSpays' notice that a payment finished. Only with a store (below).
+ *   POST /release?ref=SUM... The renter is back from the card page without paying (the failed and cancelled
+ *                   pages): their held time is let go at once, so they can try the same time again.
+ *                   Only with a store; iPOSpays is asked first, and a payment that went through is booked.
  *
  * What is on depends on what the function has (all off on Cloudflare and in most tests):
  *   - a store (DynamoDB: aws.js) keeps each checkout's details under its reference, and /notify is served;
@@ -96,7 +99,7 @@ export async function handle(request, env, deps) {
   const ctx = { env, deps, headers, origin, ip: request.headers.get('CF-Connecting-IP') ?? 'unknown' };
   const q = (/** @type {string} */ k) => url.searchParams.get(k) ?? '';
 
-  if (request.method === 'OPTIONS' && ['/checkout', '/status', '/slots'].includes(route)) {
+  if (request.method === 'OPTIONS' && ['/checkout', '/status', '/slots', '/release'].includes(route)) {
     if (origin === null) return json(ctx, 403, { error: 'origin' });
     headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     headers.set('Access-Control-Allow-Headers', 'Content-Type');
@@ -115,6 +118,11 @@ export async function handle(request, env, deps) {
   if ((request.method === 'POST' || request.method === 'GET') && route === '/notify' && ctx.deps.store) {
     if (!(await withinLimit(ctx, ctx.env.STATUS_LIMIT))) return json(ctx, 429, { error: 'too_many' });
     return notify(ctx, q('ref'));
+  }
+  if (request.method === 'POST' && route === '/release' && ctx.deps.store) {
+    if (ctx.origin === null) return json(ctx, 403, { error: 'origin' });
+    if (!(await withinLimit(ctx, ctx.env.STATUS_LIMIT))) return json(ctx, 429, { error: 'too_many' });
+    return release(ctx, q('ref'));
   }
   return json(ctx, 404, { error: 'not_found' });
 }
@@ -275,6 +283,7 @@ async function status(ctx, ref) {
   }
   log(ctx, `status ${ref}: ${result.status}`);
   const booked = result.status === 'paid' ? await whenPaid(ctx, ref, result) : null;
+  if (result.status === 'declined' || result.status === 'cancelled') await releaseUnpaid(ctx, ref);
   return json(ctx, 200, { ref, ...result, ...(booked ? { booking: booked } : {}) });
 }
 
@@ -298,6 +307,52 @@ async function notify(ctx, ref) {
     log(ctx, `notify ${ref}: ${forLog(ctx, e)}`);
   }
   return json(ctx, 200, { received: true });
+}
+
+/**
+ * The renter came back from the card page without paying. iPOSpays is asked what happened: paid is
+ * booked as usual (they may have paid after all); anything else lets their held time go, so a retry with
+ * a new reference isn't refused as "taken" by their own first try. If they then go back and pay on the
+ * old card page anyway, the paid steps hold the time again, or report a conflict if it was taken.
+ * The answer says only whether the time was let go.
+ * @param {Ctx} ctx @param {string} ref
+ */
+async function release(ctx, ref) {
+  if (!REF_PATTERN.test(ref)) return json(ctx, 400, { error: 'ref' });
+  try {
+    const b = await store(ctx).get(ref);
+    if (!b?.start || b.placed) return json(ctx, 200, { released: false });
+    assertConfigured(ctx.env);
+    const result = readStatus(await new Ipos(ctx.env, ctx.deps).queryStatus(ref));
+    log(ctx, `release ${ref}: ${result.status}`);
+    if (result.status === 'paid') {
+      await whenPaid(ctx, ref, result);
+      return json(ctx, 200, { released: false });
+    }
+    return json(ctx, 200, { released: await releaseUnpaid(ctx, ref, b) });
+  } catch (e) {
+    log(ctx, `release ${ref}: ${forLog(ctx, e)}`);
+    return json(ctx, 200, { released: false });
+  }
+}
+
+/**
+ * Lets go of the time held for a reference that iPOSpays says is not paid. Never one already booked.
+ * Never fails the request it rides on.
+ * @param {Ctx} ctx @param {string} ref @param {(Booking & { placing?: number }) | null} [known]
+ */
+async function releaseUnpaid(ctx, ref, known) {
+  if (!ctx.deps.store) return false;
+  try {
+    const b = known ?? (await store(ctx).get(ref));
+    if (!b?.start || b.placed || b.placing) return false;
+    await store(ctx).releaseHold(ref, units(b.package, b.bookingDate, b.start));
+    log(ctx, `release ${ref}: time let go`);
+    return true;
+  } catch (e) {
+    log(ctx, `release ${ref}: hold kept: ${errorName(e)}`);
+    return false;
+  }
 }
 
 /**
