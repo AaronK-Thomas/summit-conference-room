@@ -33,6 +33,10 @@ jobs:
         run: npm run test:unit
       - name: Build
         run: npm run build
+        env:
+          # The Google Maps browser key for the address lookup (repo Settings → Secrets and variables →
+          # Actions → Variables). Unset: the site builds without the lookup.
+          PUBLIC_GOOGLE_MAPS_API_KEY: ${{ vars.PUBLIC_GOOGLE_MAPS_API_KEY }}
       - name: Link check
         run: npm run check:links
       - name: Custom domain

@@ -105,6 +105,21 @@ const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k,
       <span class="field__error" id="pay-phone-err" data-error-for="phone"></span>
     </div>
 
+    {
+      // Shown only once Google's widget has loaded (script below); without a key it isn't rendered at all.
+      payments.mapsKey && (
+        <div class="field field--wide" data-address-lookup hidden>
+          <span class="field__label" id="pay-lookup-label">
+            {f.lookup}
+          </span>
+          <div class="lookup__slot" data-address-slot />
+          <span class="field__hint" id="pay-lookup-hint">
+            {f.lookupHint}
+          </span>
+        </div>
+      )
+    }
+
     <div class="field">
       <label for="pay-street">{f.street}</label>
       <input id="pay-street" name="street" type="text" autocomplete="billing address-line1" required maxlength="100" aria-describedby="pay-street-hint pay-street-err" />
@@ -338,6 +353,81 @@ const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k,
   });
 </script>
 
+{
+  payments.mapsKey && (
+    <script define:vars={{ mapsKey: payments.mapsKey, lookupLabel: f.lookup }}>
+      // The billing address lookup: Google's Place Autocomplete widget, loaded only when the form comes
+      // near the screen. Picking an address fills the street (number and name, which the card check needs)
+      // and the ZIP; both stay ordinary fields the renter can edit. If Google can't load, the lookup stays
+      // hidden and nothing else changes.
+      const lookupForm = document.querySelector('[data-pay-form]');
+      const lookup = lookupForm?.querySelector('[data-address-lookup]');
+      if (lookupForm && lookup) {
+        const loadMaps = () =>
+          new Promise((resolve, reject) => {
+            if (window.google?.maps?.importLibrary) return resolve();
+            window.__summitMapsReady = () => resolve();
+            const s = document.createElement('script');
+            s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(mapsKey)}&v=weekly&loading=async&callback=__summitMapsReady`;
+            s.async = true;
+            s.onerror = reject;
+            document.head.append(s);
+          });
+
+        const setField = (name, value) => {
+          const input = lookupForm.elements.namedItem(name);
+          if (!input || !value) return;
+          input.value = value;
+          input.removeAttribute('aria-invalid');
+          const slot = lookupForm.querySelector(`[data-error-for="${name}"]`);
+          if (slot) slot.textContent = '';
+        };
+
+        const mount = async () => {
+          try {
+            await loadMaps();
+            const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+            const widget = new PlaceAutocompleteElement({ includedRegionCodes: ['us'] });
+            widget.setAttribute('aria-label', lookupLabel);
+            widget.setAttribute('placeholder', lookupLabel);
+            widget.addEventListener('gmp-error', () => lookup.remove());
+            widget.addEventListener('gmp-select', async ({ placePrediction }) => {
+              try {
+                const place = placePrediction.toPlace();
+                await place.fetchFields({ fields: ['addressComponents'] });
+                const part = (type) => place.addressComponents?.find((c) => c.types.includes(type))?.shortText ?? '';
+                setField('street', [part('street_number'), part('route')].filter(Boolean).join(' '));
+                setField('zip', part('postal_code'));
+                lookupForm.elements.namedItem('street')?.focus();
+              } catch {
+                // The renter can still type the street and ZIP themselves.
+              }
+            });
+            lookup.querySelector('[data-address-slot]').append(widget);
+            lookup.hidden = false;
+          } catch {
+            lookup.remove();
+          }
+        };
+
+        if ('IntersectionObserver' in window) {
+          const seen = new IntersectionObserver(
+            (entries) => {
+              if (!entries.some((e) => e.isIntersecting)) return;
+              seen.disconnect();
+              mount();
+            },
+            { rootMargin: '400px' },
+          );
+          seen.observe(lookupForm);
+        } else {
+          mount();
+        }
+      }
+    </script>
+  )
+}
+
 <style>
   .pay {
     display: grid;
@@ -408,6 +498,17 @@ const minutesOf = Object.fromEntries(Object.entries(LENGTHS).map(([k, v]) => [k,
   .field [aria-invalid='true'] {
     border-color: var(--error);
     border-width: 3px;
+  }
+
+  .field__label {
+    font-weight: 600;
+  }
+
+  /* Google's widget is added by script, so it needs :global to be styled. */
+  .lookup__slot :global(gmp-place-autocomplete) {
+    display: block;
+    width: 100%;
+    color-scheme: light;
   }
 
   .field__hint {

@@ -20,6 +20,14 @@ export const payments = {
    * isn't there and no times can be picked.
    */
   pickTimeOnSite: true,
+  /**
+   * The Google Maps key for the billing address lookup on the Pay form (project summit4312-site on
+   * summit@riseconcepts.com). It is read at build time from PUBLIC_GOOGLE_MAPS_API_KEY: a .env file
+   * locally, the repo variable of the same name in GitHub Actions. A browser key is visible in the page
+   * by design; Google only accepts it from summit4312.com and localhost:4321, and only for Places API (New)
+   * and Maps JavaScript API. Empty: no lookup, and the form works exactly as before.
+   */
+  mapsKey: (import.meta.env?.PUBLIC_GOOGLE_MAPS_API_KEY as string | undefined) ?? '',
 };
 
 const halfDay = blocks.find((b) => b.id === 'morning')?.priceCents ?? null;
@@ -95,6 +103,9 @@ export const payCopy = {
     phone: 'Phone',
     street: 'Billing street address',
     streetHint: 'As it appears on your card statement.',
+    /** The Google address lookup above the street field (only when payments.mapsKey is set). */
+    lookup: 'Find your billing address',
+    lookupHint: 'Start typing and pick your address to fill in the street and ZIP code. You can still edit them.',
     zip: 'Billing ZIP code',
   },
   dueNow: 'Due now:',

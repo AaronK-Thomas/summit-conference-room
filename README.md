@@ -18,6 +18,20 @@ npm run dev -- --port 4400   # http://localhost:4400 (4321 is the Numbers POS si
 
 All words on the site are in `src/content/site.ts`. Pages and components only arrange them.
 
+### Address lookup (Google Maps key)
+
+The Pay form's "Find your billing address" lookup needs the Google Maps browser key from the
+`summit4312-site` Cloud project (summit@riseconcepts.com). Locally, put it in a `.env` file (ignored by git):
+
+```sh
+PUBLIC_GOOGLE_MAPS_API_KEY=AIza...
+```
+
+For the live site, add it as a repository **variable** named `PUBLIC_GOOGLE_MAPS_API_KEY` (Settings → Secrets and
+variables → Actions → Variables). Google accepts the key only from `https://summit4312.com/*` and
+`http://localhost:4321/*`, so test the lookup locally with `npm run dev -- --port 4321`, or add your dev port to the
+key's website restrictions. Without a key the lookup is simply left out.
+
 ## The checks
 
 Run each one on its own and read its result.
