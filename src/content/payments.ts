@@ -19,7 +19,7 @@ export const payments = {
    * deposit. Turn on only once the endpoint has the bookings table and the Google sign-in, or /slots
    * isn't there and no times can be picked.
    */
-  pickTimeOnSite: false,
+  pickTimeOnSite: true,
 };
 
 const halfDay = blocks.find((b) => b.id === 'morning')?.priceCents ?? null;
