@@ -36,6 +36,7 @@
   --accent: var(--sage);
   --focus: var(--rise);
   --on-button: var(--white);
+  --error: #b3261e; /* form errors: 5.2:1 on Sky, 6.5:1 on white */
 
   --body: 'Barlow', 'Barlow Fallback', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --label: 'Barlow Condensed', 'Barlow Condensed Fallback', ui-sans-serif, system-ui, sans-serif;

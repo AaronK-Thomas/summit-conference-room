@@ -539,6 +539,9 @@ test.describe('paying online', () => {
     await expect(page.getByLabel('Billing ZIP code')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByLabel('Billing ZIP code')).toHaveAccessibleDescription('Enter a 5-digit ZIP code.');
     await expect(page.getByLabel('Billing ZIP code')).toBeFocused();
+    // Errors are red (--error), the message and the field's border alike, so a missed field stands out.
+    await expect(page.locator('#pay-zip-err')).toHaveCSS('color', 'rgb(179, 38, 30)');
+    await expect(page.getByLabel('Billing ZIP code')).toHaveCSS('border-top-color', 'rgb(179, 38, 30)');
   });
 
   const REF = 'SUM20300115ABCDE2345';
