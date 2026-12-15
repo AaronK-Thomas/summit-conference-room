@@ -98,7 +98,7 @@ export const bookCta = { href: '/book/', label: 'Book the room' } as const;
 /** Primary navigation, in order. Each label is also the title of the page it opens, except Home, whose title is the brand line. */
 export const nav = [
   { href: '/', label: 'Home' },
-  { href: '/room/', label: 'The room' },
+  { href: '/room/', label: 'Conference room' },
   { href: '/lower-level/', label: 'Lower level' },
   { href: '/contact/', label: 'Contact' },
 ] as const;
@@ -183,11 +183,16 @@ export const lowerLevel = {
   afterHoursLines: ['By request only, and not on the booking calendar.', '25% more: $300 half day, $530 full day.'],
   afterHoursAsk: 'Need evenings or weekends? After-hours bookings are available by request.',
   afterHoursButton: 'Contact us',
+  /**
+   * The header's button on this page. The site-wide "Book the room" books the upstairs conference room,
+   * and this space isn't on the booking calendar yet, so here it goes to Contact instead.
+   */
+  headerCta: { href: '/contact/', label: 'Contact us' },
   checkIn: 'Self check-in is available through our remote-unlock alarm system, with a guest keycode that changes for each booking.',
 };
 
 /**
- * Its photos, in Christi's order (01 is the cover), from her Drive folder (2026-12-15), sharpened and
+ * Its photos: 01 to 09 in Christi's order (01 is the cover), from her Drive folder (2026-12-15), sharpened and
  * resized for the web. The alt text is her caption for each.
  */
 export const lowerLevelPhotos: Photo[] = [
@@ -200,6 +205,13 @@ export const lowerLevelPhotos: Photo[] = [
   { id: 'll-toward-lounge', file: 'lower-07.jpg', alt: 'The classroom setup, looking toward the lounge doorway' },
   { id: 'll-lounge-seating', file: 'lower-08.jpg', alt: 'Lounge seating, the buffet and the meeting room doorway' },
   { id: 'll-fridge', file: 'lower-09.jpg', alt: 'A close look at the lounge table and a mini fridge' },
+  // 10 to 15: photos Aaron added after Christi's nine (2026-12-15): the lounge, the stairs and the bathroom.
+  { id: 'll-lounge-wide', file: 'lower-10.jpg', alt: 'The lounge with its table and buffet, looking through to the classroom' },
+  { id: 'll-stairs-top', file: 'lower-11.jpg', alt: 'The top of the stairs down to the lower level' },
+  { id: 'll-stairs-down', file: 'lower-12.jpg', alt: 'The stairs going down, with handrails on both sides' },
+  { id: 'll-stairs-bottom', file: 'lower-13.jpg', alt: 'The stairs seen from the lower level' },
+  { id: 'll-bathroom', file: 'lower-14.jpg', alt: 'The full bathroom attached to the space' },
+  { id: 'll-bathroom-sink', file: 'lower-15.jpg', alt: 'The bathroom sink and round mirror' },
 ];
 
 export const copy = {
@@ -266,7 +278,7 @@ export const copy = {
     closingTitle: 'Make room for your next meeting',
   },
   roomPage: {
-    title: 'The room',
+    title: 'Conference room',
     lede: 'A bright, modern room for up to 10, with everything your meeting needs.',
     photosLabel: 'Photos of the room',
     featuresTitle: 'What’s in the room',

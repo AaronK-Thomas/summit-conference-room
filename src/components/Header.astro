@@ -3,6 +3,12 @@ import { Image } from 'astro:assets';
 import logo from '../assets/brand/logo-horizontal.png';
 import { bookCta, copy, nav } from '../content/site';
 
+interface Props {
+  /** The button in the bar and the menu. Defaults to the site-wide call to action. */
+  cta?: { href: string; label: string };
+}
+
+const { cta = bookCta } = Astro.props;
 const path = Astro.url.pathname;
 const current = (href: string) => (path === href ? 'page' : undefined);
 ---
@@ -18,8 +24,8 @@ const current = (href: string) => (path === href ? 'page' : undefined);
 
     <div class="header__actions">
       <!-- Wider phones: the call to action stays in the bar, one tap away on every screen. -->
-      <a class="button button--primary header__cta" href={bookCta.href} aria-current={current(bookCta.href)}
-        >{bookCta.label}</a
+      <a class="button button--primary header__cta" href={cta.href} aria-current={current(cta.href)}
+        >{cta.label}</a
       >
       <!-- Shown only on narrow screens with JavaScript (html.js, set before first paint). -->
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav">
@@ -45,8 +51,8 @@ const current = (href: string) => (path === href ? 'page' : undefined);
           ))
         }
       </ul>
-      <a class="button button--primary nav__cta" href={bookCta.href} aria-current={current(bookCta.href)}
-        >{bookCta.label}</a
+      <a class="button button--primary nav__cta" href={cta.href} aria-current={current(cta.href)}
+        >{cta.label}</a
       >
     </nav>
   </div>

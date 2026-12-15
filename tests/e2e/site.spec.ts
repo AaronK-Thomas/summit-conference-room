@@ -256,7 +256,7 @@ test.describe('phone menu', () => {
   test('opens, navigates and closes with Escape', async ({ page }) => {
     await page.goto('/');
     const menu = page.getByRole('button', { name: 'Menu' });
-    const room = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'The room', exact: true });
+    const room = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Conference room', exact: true });
 
     await menu.click();
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
@@ -341,7 +341,7 @@ test.describe('without JavaScript on a phone', () => {
     await page.goto('/');
     const main = page.getByRole('navigation', { name: 'Main' });
     await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
-    await expect(main.getByRole('link', { name: 'The room', exact: true })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Conference room', exact: true })).toBeVisible();
     await expect(main.getByRole('link', { name: bookCta.label })).toBeVisible();
     await expect(page.getByRole('banner').first()).not.toHaveCSS('position', 'sticky');
   });
@@ -364,6 +364,13 @@ test.describe('desktop nav', () => {
       await page.goto(item.href);
       await expect(page).toHaveTitle(new RegExp(`^${item.label} · `));
     }
+  });
+
+  test('on the lower level, the header button goes to Contact, not to booking the conference room', async ({ page }) => {
+    await page.goto('/lower-level/');
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await expect(nav.getByRole('link', { name: bookCta.label })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Contact us', exact: true })).toHaveAttribute('href', '/contact/');
   });
 
   test('the header stays at the top while the page scrolls', async ({ page }) => {

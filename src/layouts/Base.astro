@@ -20,9 +20,11 @@ interface Props {
   noindex?: boolean;
   /** The trail to this page, home first, for the breadcrumb's structured data. */
   breadcrumb?: { name: string; href: string }[];
+  /** The header's button, when this page needs a different one from the site-wide "Book the room". */
+  cta?: { href: string; label: string };
 }
 
-const { title, description = plain(site.description), noindex = false, breadcrumb } = Astro.props;
+const { title, description = plain(site.description), noindex = false, breadcrumb, cta } = Astro.props;
 const fullTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.tagline}`;
 const absolute = (path: string) => (Astro.site ? new URL(path, Astro.site).href : undefined);
 const canonical = noindex ? undefined : absolute(Astro.url.pathname);
@@ -134,7 +136,7 @@ ${fallbackFaces}
   </head>
   <body>
     <a class="skip" href="#main">{copy.skipLink}</a>
-    <Header />
+    <Header cta={cta} />
     <main id="main" tabindex="-1">
       <slot />
     </main>

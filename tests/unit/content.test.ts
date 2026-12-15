@@ -86,6 +86,6 @@ test('the page list holds every nav target and the call to action, once each', (
 
 test('lower level: prices are whole cents, and every photo says what it shows', () => {
   for (const p of lowerLevel.prices) assert.ok(Number.isInteger(p.priceCents) && p.priceCents > 0, p.id);
-  assert.equal(lowerLevelPhotos.length, 9);
+  assert.equal(lowerLevelPhotos.length, 15);
   for (const p of lowerLevelPhotos) assert.ok(plain(p.alt).length > 10, p.id);
 });
