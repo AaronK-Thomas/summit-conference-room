@@ -349,26 +349,38 @@ export const copy = {
     terms: {
       title: 'Rental terms',
       lede: 'The agreement you accept when you book with us.',
+      /** Christi asked for a "Last updated" date at the top (2026-12-15). Change it whenever the terms change. */
+      updated: 'Last updated: December 15, 2026',
       sections: [
-        // The next four are Christi's draft policy (email, 2026-11-16), placeholders until it is final.
+        // Booking and payment, Rescheduling and If we cancel: Christi's draft policy (email, 2026-11-16), placeholders until she confirms them.
         {
           title: 'Booking and payment',
           body: tbd(
             'Booking online holds your space. A 10% deposit, paid online when you book, reserves it. The remaining balance will be invoiced after your reservation is confirmed.',
           ),
         },
+        // Final (Christi, email "Summit4312.com terms page: filling in the missing sections", 2026-12-15): she
+        // changed only the first sentence, to name the $2.00 fee, so the rest of the section stands.
         {
           title: 'Cancellations and refunds',
-          body: tbd(
-            'If you cancel 14 or more days before your booking, your deposit is fully refunded, minus a non-refundable processing fee. If you cancel 7 to 13 days before, your deposit is applied as a credit toward a future booking within 6 months. If you cancel less than 7 days before, or don’t show, your deposit is non-refundable. Approved refunds are issued to the original payment method within 5 to 10 business days.',
-          ),
+          body: 'If you cancel 14 or more days before your booking, your deposit is fully refunded, minus a non-refundable $2.00 processing fee. If you cancel 7 to 13 days before, your deposit is applied as a credit toward a future booking within 6 months. If you cancel less than 7 days before, or don’t show, your deposit is non-refundable. Approved refunds are issued to the original payment method within 5 to 10 business days.',
         },
         { title: 'Rescheduling', body: tbd('You may reschedule once at no charge with at least 7 days’ notice, subject to availability.') },
         { title: 'If we cancel', body: tbd('If Summit by Rise needs to cancel your booking for any reason, you’ll receive a full refund of all payments.') },
         { title: 'Accessibility', body: 'Please note: the building is not ADA compliant.' },
-        { title: 'Using the room', body: tbd('House rules: arrival and leaving times, food and drink, guests and noise.') },
-        { title: 'Damage and liability', body: tbd('Who is responsible for damage, loss and injury.') },
-        { title: 'Changes to these terms', body: tbd('How and when these terms can change.') },
+        // The next three are Christi's final copy, word for word (same email, 2026-12-15).
+        {
+          title: 'Using the room',
+          body: 'Your booking covers the full time you’re in the space, including setup and cleanup, so please arrive and leave within your reserved window. Food and drink are welcome. Please take your trash with you or bag it before you go, and wipe down the tables and buffet. Alcohol is allowed only with our approval in advance. Smoking, vaping, candles and open flames are not allowed anywhere in the building. Please stay within the room’s capacity: 10 guests in the upstairs conference room and 25 in the lower-level space. Summit is a working building with neighboring offices, so please keep noise at a professional level. Please don’t tape, tack or nail anything to the walls; easels and tabletop signs are fine. For self check-in, your guest code is for your booking only, so please don’t share it, and make sure the door is locked when you leave.',
+        },
+        {
+          title: 'Damage and liability',
+          body: 'The renter is responsible for the space, the furniture and the equipment during the booking, and for the conduct of everyone in their group. Damage beyond normal wear and tear, extra cleaning, or lost or broken equipment will be charged to the payment method on file. Summit by Rise is not responsible for lost, stolen or damaged personal property. By booking, the renter accepts responsibility for injuries or losses arising from their event, except those caused by our own negligence, and agrees to hold Summit by Rise and Rise Concepts harmless from claims arising from their use of the space. For larger events we may ask for a certificate of insurance.',
+        },
+        {
+          title: 'Changes to these terms',
+          body: 'We may update these terms from time to time, and the date of the latest version will be posted on this page. Your booking is governed by the terms in effect when you booked.',
+        },
       ] as { title: string; body: CopyText }[],
     },
     privacy: {

@@ -11,6 +11,7 @@ const t = copy.legal.terms;
   <PageHead title={t.title} lede={t.lede} />
   <section class="section">
     <div class="wrap legal" data-reveal="stagger">
+      <p class="legal__updated">{t.updated}</p>
       {
         t.sections.map((s) => (
           <section class="legal__part">
@@ -34,6 +35,11 @@ const t = copy.legal.terms;
   .legal__part {
     display: grid;
     gap: 0.75rem;
+  }
+
+  .legal__updated {
+    font-weight: 600;
+    color: var(--ink-soft);
   }
 
   .legal h2 {
