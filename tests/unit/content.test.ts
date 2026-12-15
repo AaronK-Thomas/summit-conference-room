@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
-import { blocks, bookCta, bookingConnected, isBookingUrl, isPlaceholder, nav, photos, plain, site, sitePages, tbd, TBD_PREFIX } from '../../src/content/site.ts';
+import { blocks, bookCta, lowerLevel, lowerLevelPhotos, bookingConnected, isBookingUrl, isPlaceholder, nav, photos, plain, site, sitePages, tbd, TBD_PREFIX } from '../../src/content/site.ts';
 import { formatMoney } from '../../src/lib/money.ts';
 import { paymentPages } from '../../src/content/payments.ts';
 
@@ -82,4 +82,10 @@ test('every photo says what it shows', () => {
 test('the page list holds every nav target and the call to action, once each', () => {
   for (const href of [...nav.map((n) => n.href), bookCta.href, '/']) assert.ok(sitePages.includes(href), href);
   assert.equal(new Set(sitePages).size, sitePages.length);
+});
+
+test('lower level: prices are whole cents, and every photo says what it shows', () => {
+  for (const p of lowerLevel.prices) assert.ok(Number.isInteger(p.priceCents) && p.priceCents > 0, p.id);
+  assert.equal(lowerLevelPhotos.length, 9);
+  for (const p of lowerLevelPhotos) assert.ok(plain(p.alt).length > 10, p.id);
 });

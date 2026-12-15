@@ -1,0 +1,143 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Photo from '../components/Photo.astro';
+import Price from '../components/Price.astro';
+import { lowerLevel as t, lowerLevelPhotos, nav } from '../content/site';
+
+const pageName = nav.find((n) => n.href === '/lower-level/')!.label;
+---
+
+<Base
+  title={pageName}
+  description={t.description}
+  breadcrumb={[
+    { name: 'Home', href: '/' },
+    { name: pageName, href: '/lower-level/' },
+  ]}
+>
+  <PageHead title={t.title} />
+
+  <section class="section" aria-label={t.photosLabel}>
+    <div class="wrap gallery" data-reveal="stagger">
+      {lowerLevelPhotos.map((photo, i) => <Photo photo={photo} priority={i === 0} sizes={i === 0 ? '(min-width: 75rem) 72rem, 100vw' : '(min-width: 75rem) 36rem, (min-width: 48rem) 50vw, 100vw'} />)}
+    </div>
+  </section>
+
+  <section class="section" aria-label={t.title}>
+    <div class="wrap about" data-reveal>
+      <p class="lede">{t.description}</p>
+      <p class="note">{t.accessNote}</p>
+    </div>
+  </section>
+
+  <section class="section surface-sky" aria-labelledby="pricing-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <h2 id="pricing-title">{t.pricingTitle}</h2>
+        <p>{t.pricingLede}</p>
+      </div>
+      <div data-reveal="stagger">
+        <dl class="prices">
+          {
+            t.prices.map((p) => (
+              <div>
+                <dt>
+                  <span class="label">{p.name}</span> <span class="prices__hours">({p.hours})</span>
+                </dt>
+                <dd>
+                  <Price cents={p.priceCents} />
+                </dd>
+              </div>
+            ))
+          }
+        </dl>
+        <p class="prices__note">{t.pricingNote}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="after-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <h2 id="after-title">{t.afterHoursTitle}</h2>
+      </div>
+      <div class="after" data-reveal="stagger">
+        <ul class="facets">
+          {t.afterHoursLines.map((line) => <li>{line}</li>)}
+          <li>{t.checkIn}</li>
+        </ul>
+        <p class="note">{t.afterHoursAsk}</p>
+        <p><a class="button button--primary" href="/contact/">{t.afterHoursButton}</a></p>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .gallery {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  @media (width >= 48rem) {
+    .gallery {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* The cover runs the full width; the other eight follow in rows of two. */
+    .gallery > :global(.photo:first-child) {
+      grid-column: 1 / -1;
+    }
+
+    .gallery > :global(.photo:first-child .photo__frame) {
+      aspect-ratio: 16 / 9;
+    }
+  }
+
+  .about {
+    display: grid;
+    gap: 1rem;
+    max-width: 48rem;
+  }
+
+  .note {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .prices {
+    display: grid;
+    margin: 0;
+    border-top: 2px solid var(--ink);
+  }
+
+  .prices > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding-block: 1.125rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .prices dd {
+    margin: 0;
+    font-size: var(--step-2);
+    font-weight: 600;
+  }
+
+  .prices__hours {
+    color: var(--ink-soft);
+  }
+
+  .prices__note {
+    margin-top: 1rem;
+  }
+
+  .after {
+    display: grid;
+    gap: 1rem;
+    justify-items: start;
+  }
+</style>

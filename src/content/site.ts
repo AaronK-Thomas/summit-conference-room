@@ -99,6 +99,7 @@ export const bookCta = { href: '/book/', label: 'Book the room' } as const;
 export const nav = [
   { href: '/', label: 'Home' },
   { href: '/room/', label: 'The room' },
+  { href: '/lower-level/', label: 'Lower level' },
   { href: '/contact/', label: 'Contact' },
 ] as const;
 
@@ -157,6 +158,48 @@ export const photos: Photo[] = [
   { id: 'length', file: 'room-10.jpg', alt: 'The whole room from the doorway, with the table, pendant lights and windows at the far end' },
   { id: 'window', file: 'room-01.jpg', alt: 'A tall window and an olive tree beside the room’s door' },
   { id: 'sideboard', file: 'room-12.jpg', alt: 'The sideboard with a lamp and framed art between the windows' },
+];
+
+/**
+ * The lower-level space. Everything here is Christi's listing copy, word for word (email
+ * "Summit4312.com: please add our Lower-Level Classroom & Meeting Space", 2026-12-15). Prices are whole
+ * cents. Half day and full day only: no hourly bookings. After-hours is by request and is not on the
+ * booking calendar. Don't name the alarm brand (her ask).
+ */
+export const lowerLevel = {
+  title: 'Lower-Level Classroom & Meeting Space · Seats 25',
+  description:
+    'Roomy, bright and ready to work, this lower-level space seats up to 25 in a classroom or meeting setup. Present from any device on the 85-inch display, which supports both Google Cast and Apple AirPlay. A private refreshment area has two beverage coolers and a built-in buffet, so you can serve lunch or set out materials. Just outside the main room, a lobby with a 4-person table gives you a spot for check-in, breakout chats or a coffee break. A full bathroom is attached to the space, so your group never has to leave.',
+  accessNote: 'Please note: the space is downstairs and is not ADA compliant.',
+  photosLabel: 'Photos of the lower-level space',
+  pricingTitle: 'Pricing',
+  pricingLede: 'Half day or full day only; no hourly bookings and no cleaning fee.',
+  prices: [
+    { id: 'half-day', name: 'Half day', hours: '4 hours', priceCents: 24000 },
+    { id: 'full-day', name: 'Full day', hours: '8 hours', priceCents: 42500 },
+  ],
+  pricingNote: 'These rates apply during regular business hours on the booking calendar.',
+  afterHoursTitle: 'After-hours and weekends',
+  afterHoursLines: ['By request only, and not on the booking calendar.', '25% more: $300 half day, $530 full day.'],
+  afterHoursAsk: 'Need evenings or weekends? After-hours bookings are available by request.',
+  afterHoursButton: 'Contact us',
+  checkIn: 'Self check-in is available through our remote-unlock alarm system, with a guest keycode that changes for each booking.',
+};
+
+/**
+ * Its photos, in Christi's order (01 is the cover), from her Drive folder (2026-12-15), sharpened and
+ * resized for the web. The alt text is her caption for each.
+ */
+export const lowerLevelPhotos: Photo[] = [
+  { id: 'll-cover', file: 'lower-01.jpg', alt: 'The U-shape tables and TV, from the lounge doorway' },
+  { id: 'll-classroom', file: 'lower-02.jpg', alt: 'The classroom in its U-shape setup' },
+  { id: 'll-tv', file: 'lower-03.jpg', alt: 'The 85-inch TV, whiteboard and presenter chair' },
+  { id: 'll-lounge', file: 'lower-04.jpg', alt: 'The lounge, with the buffet, mini fridges and table' },
+  { id: 'll-lounge-table', file: 'lower-05.jpg', alt: 'The lounge table with mini fridges' },
+  { id: 'll-u-shape', file: 'lower-06.jpg', alt: 'The U-shape tables from the lounge doorway, from another angle' },
+  { id: 'll-toward-lounge', file: 'lower-07.jpg', alt: 'The classroom setup, looking toward the lounge doorway' },
+  { id: 'll-lounge-seating', file: 'lower-08.jpg', alt: 'Lounge seating, the buffet and the meeting room doorway' },
+  { id: 'll-fridge', file: 'lower-09.jpg', alt: 'A close look at the lounge table and a mini fridge' },
 ];
 
 export const copy = {
