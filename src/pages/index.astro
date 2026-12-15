@@ -8,11 +8,14 @@ import { getImage } from 'astro:assets';
 import mountainWhite from '../assets/brand/mountain-white.png';
 import Photo from '../components/Photo.astro';
 import Ridge from '../components/Ridge.astro';
-import { bookCta, copy, photos, site } from '../content/site';
+import { bookCta, copy, lowerLevel, lowerLevelPhotos, photos, site } from '../content/site';
+import { formatMoney } from '../lib/money';
 
 const t = copy.home;
 const room = copy.room;
 const eb = copy.eyebrows.home;
+// Christi's own first sentence about the lower level ("Roomy, bright and ready to work, … seats up to 25 …").
+const lowerIntro = lowerLevel.description.slice(0, lowerLevel.description.indexOf('. ') + 1);
 // The contact card's mountain is a background, cropped by the card, so nothing reaches past the screen's edge.
 const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp' });
 ---
@@ -73,10 +76,33 @@ const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp'
     </div>
   </section>
 
+  <section class="section" aria-labelledby="lower-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={2} label={eb[1]} />
+        <h2 id="lower-title">{t.lowerTitle}</h2>
+        <p class="lede">{lowerIntro}</p>
+        <ul class="lower__prices bare-list">
+          {
+            lowerLevel.prices.map((p) => (
+              <li>
+                <span class="label">{p.name}</span> {formatMoney(p.priceCents)}
+              </li>
+            ))
+          }
+        </ul>
+        <p class="more"><a href="/lower-level/">{t.lowerLink}</a></p>
+      </div>
+      <div data-reveal>
+        <Photo photo={lowerLevelPhotos[0]} sizes="(min-width: 64rem) 36rem, 100vw" />
+      </div>
+    </div>
+  </section>
+
   <section class="section surface-sky" aria-labelledby="blocks-title">
     <div class="wrap">
       <div class="section__head" data-reveal>
-        <Eyebrow n={2} label={eb[1]} />
+        <Eyebrow n={3} label={eb[2]} />
         <h2 id="blocks-title">{t.blocksTitle}</h2>
         <p class="lede"><Copy value={t.blocksLede} /></p>
       </div>
@@ -90,7 +116,7 @@ const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp'
   <section class="section" aria-labelledby="steps-title">
     <div class="wrap">
       <div class="section__head" data-reveal>
-        <Eyebrow n={3} label={eb[2]} />
+        <Eyebrow n={4} label={eb[3]} />
         <h2 id="steps-title">{t.stepsTitle}</h2>
       </div>
       <ol class="steps bare-list" data-reveal="stagger">
@@ -114,7 +140,7 @@ const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp'
   <section class="section" aria-labelledby="find-title">
     <div class="wrap split">
       <div class="section__head" data-reveal>
-        <Eyebrow n={4} label={eb[3]} />
+        <Eyebrow n={5} label={eb[4]} />
         <h2 id="find-title">{t.findTitle}</h2>
         <p class="find__note">{room.accessNote}</p>
         <iframe class="find__map" title={t.mapTitle} src={site.mapEmbed} loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
@@ -367,5 +393,19 @@ const findMark = await getImage({ src: mountainWhite, width: 448, format: 'webp'
     display: grid;
     gap: 1.5rem;
     justify-items: start;
+  }
+
+  .lower__prices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2rem;
+    margin-top: 1.25rem;
+    font-size: var(--step-1);
+    font-weight: 600;
+  }
+
+  .lower__prices .label {
+    margin-right: 0.5rem;
+    font-size: var(--step--1);
   }
 </style>

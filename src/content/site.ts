@@ -48,7 +48,7 @@ export const site = {
   supportingLine: 'Meet together. Work together. Rise together.',
   /** Christi's room details (email "4312 web info requested", 2026-11-25). */
   description:
-    'Rent the conference room at Summit by Rise in Oklahoma City. Seats 10, with an audio-visual setup and casting to a large wall TV, dedicated Wi-Fi and a private refreshment room. $40 an hour, $140 a half day or $275 all day.',
+    'Rent the conference room at Summit by Rise in Oklahoma City. Seats 10, with an audio-visual setup and casting to a large wall TV, dedicated Wi-Fi and a private refreshment room. $40 an hour, $140 a half day or $275 all day. Our lower-level classroom and meeting space seats 25.',
   /**
    * Rise's main line, as riseconcepts.com/contact/ lists it (checked 2026-11-12; that page's "Call"
    * button dials a different number, +1 405 833 4214, so this uses the one people read). The email is
@@ -172,6 +172,7 @@ export const lowerLevel = {
     'Roomy, bright and ready to work, this lower-level space seats up to 25 in a classroom or meeting setup. Present from any device on the 85-inch display, which supports both Google Cast and Apple AirPlay. A private refreshment area has two beverage coolers and a built-in buffet, so you can serve lunch or set out materials. Just outside the main room, a lobby with a 4-person table gives you a spot for check-in, breakout chats or a coffee break. A full bathroom is attached to the space, so your group never has to leave.',
   accessNote: 'Please note: the space is downstairs and is not ADA compliant.',
   photosLabel: 'Photos of the lower-level space',
+  insideTitle: 'What’s in the space',
   pricingTitle: 'Pricing',
   pricingLede: 'Half day or full day only; no hourly bookings and no cleaning fee.',
   prices: [
@@ -250,13 +251,17 @@ export const copy = {
    * section markers ("01 / LOGOS"). Decoration: hidden from screen readers, which get the heading.
    */
   eyebrows: {
-    home: ['The space', 'Your day', 'Booking', 'Visit'],
+    home: ['The space', 'Lower level', 'Your day', 'Booking', 'Visit'],
     room: ['Inside', 'Your day', 'Included', 'Visit'],
+    lowerLevel: ['Inside', 'Your day', 'After hours'],
   },
   home: {
-    roomTitle: 'The room',
-    roomLink: 'See the room',
-    blocksTitle: 'Book by the hour, the half day or the full day',
+    roomTitle: 'The conference room',
+    roomLink: 'See the conference room',
+    /** The lower level on the home page: its first sentence and prices come from `lowerLevel` (Christi's copy). */
+    lowerTitle: 'The lower level',
+    lowerLink: 'See the lower level',
+    blocksTitle: 'Book the conference room by the hour, the half day or the full day',
     blocksLede: 'Pick the time you need. The price covers the room, the refreshment room and everything in them, with no cleaning fee.',
     stepsTitle: 'How booking works',
     /**
@@ -331,7 +336,7 @@ export const copy = {
   },
   contact: {
     title: 'Contact',
-    lede: 'Questions about the room or a booking? We’re happy to help.',
+    lede: 'Questions about our spaces or a booking? We’re happy to help.',
     phoneLabel: 'Phone',
     emailLabel: 'Email',
     addressLabel: 'Address',
@@ -343,7 +348,7 @@ export const copy = {
   legal: {
     terms: {
       title: 'Rental terms',
-      lede: 'The agreement you accept when you book the room.',
+      lede: 'The agreement you accept when you book with us.',
       sections: [
         // The next four are Christi's draft policy (email, 2026-11-16), placeholders until it is final.
         {

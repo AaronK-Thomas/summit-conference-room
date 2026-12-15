@@ -1,10 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
+import Eyebrow from '../components/Eyebrow.astro';
 import PageHead from '../components/PageHead.astro';
 import Photo from '../components/Photo.astro';
 import Price from '../components/Price.astro';
-import { lowerLevel as t, lowerLevelPhotos, nav } from '../content/site';
+import { copy, lowerLevel as t, lowerLevelPhotos, nav } from '../content/site';
 
+const eb = copy.eyebrows.lowerLevel;
 const pageName = nav.find((n) => n.href === '/lower-level/')!.label;
 ---
 
@@ -21,20 +23,27 @@ const pageName = nav.find((n) => n.href === '/lower-level/')!.label;
 
   <section class="section" aria-label={t.photosLabel}>
     <div class="wrap gallery" data-reveal="stagger">
-      {lowerLevelPhotos.map((photo, i) => <Photo photo={photo} priority={i === 0} sizes={i === 0 ? '(min-width: 75rem) 72rem, 100vw' : '(min-width: 75rem) 36rem, (min-width: 48rem) 50vw, 100vw'} />)}
+      {lowerLevelPhotos.map((photo, i) => <Photo photo={photo} priority={i === 0} sizes={i === 0 ? '(min-width: 75rem) 72rem, 100vw' : '(min-width: 48rem) 33vw, 100vw'} />)}
     </div>
   </section>
 
-  <section class="section" aria-label={t.title}>
-    <div class="wrap about" data-reveal>
-      <p class="lede">{t.description}</p>
-      <p class="note">{t.accessNote}</p>
+  <section class="section" aria-labelledby="inside-title">
+    <div class="wrap split">
+      <div class="section__head" data-reveal>
+        <Eyebrow n={1} label={eb[0]} />
+        <h2 id="inside-title">{t.insideTitle}</h2>
+      </div>
+      <div class="about" data-reveal>
+        <p>{t.description}</p>
+        <p class="note">{t.accessNote}</p>
+      </div>
     </div>
   </section>
 
   <section class="section surface-sky" aria-labelledby="pricing-title">
     <div class="wrap split">
       <div class="section__head" data-reveal>
+        <Eyebrow n={2} label={eb[1]} />
         <h2 id="pricing-title">{t.pricingTitle}</h2>
         <p>{t.pricingLede}</p>
       </div>
@@ -61,6 +70,7 @@ const pageName = nav.find((n) => n.href === '/lower-level/')!.label;
   <section class="section" aria-labelledby="after-title">
     <div class="wrap split">
       <div class="section__head" data-reveal>
+        <Eyebrow n={3} label={eb[2]} />
         <h2 id="after-title">{t.afterHoursTitle}</h2>
       </div>
       <div class="after" data-reveal="stagger">
@@ -83,10 +93,10 @@ const pageName = nav.find((n) => n.href === '/lower-level/')!.label;
 
   @media (width >= 48rem) {
     .gallery {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    /* The cover runs the full width; the other eight follow in rows of two. */
+    /* The cover runs the full width, the rest follow in rows of three, as on the conference room page. */
     .gallery > :global(.photo:first-child) {
       grid-column: 1 / -1;
     }
@@ -99,7 +109,8 @@ const pageName = nav.find((n) => n.href === '/lower-level/')!.label;
   .about {
     display: grid;
     gap: 1rem;
-    max-width: 48rem;
+    border-top: 2px solid var(--ink);
+    padding-top: 1.125rem;
   }
 
   .note {
